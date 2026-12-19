@@ -8,3 +8,7 @@ See the [pull request and checks](https://github.com/flowaxis-dev/cloud-aws/pull
 Two unit tests covering target isolation, idempotence and receipt verification.
 
 Next step — Model OIDC session constraints, version promotion, readback and rollback. Decide code ownership with IaC before a pilot.
+
+## 2026-12-19 · F5
+
+[PR #1](https://github.com/flowaxis-dev/cloud-aws/pull/1) adds synthetic claims and single-writer Lambda version history. Six tests cover identity, session replay, receipt corruption, stale promotion, rollback and uncertain readback. All cloud data stays in memory. Next verify the Core integration and keep code ownership in the deployment adapter.
