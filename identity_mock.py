@@ -1,5 +1,8 @@
 """Synthetic claims only. No token decoding, signing, exchange or AWS client."""
+from contextlib import closing
 from dataclasses import dataclass
+from hashlib import sha256
+import sqlite3
 
 
 @dataclass(frozen=True)
@@ -27,13 +30,16 @@ class Claims:
 
 
 class MockOIDC:
-    def __init__(self, account, region, roles):
+    def __init__(self, account, region, roles, *, ledger=None):
         if (set(roles) != {"publish", "plan", "apply", "deploy"}
                 or len(set(roles.values())) != 4 or not all(roles.values())):
             raise ValueError("four distinct roles required")
         self.account = account
         self.region = region
         self.roles = dict(roles)
+        if ledger is not None and (not str(ledger) or str(ledger) == ":memory:"):
+            raise ValueError("persistent ledger required")
+        self.ledger = ledger
         self.seen = set()
 
     def assume(self, claims, expected, operation, now):
@@ -45,5 +51,14 @@ class MockOIDC:
                          claims.nonce, claims.issued, claims.expires)
         if claims != trusted:
             raise ValueError("unexpected caller or role")
-        self.seen.add(claims.nonce)
+        if self.ledger is None:
+            self.seen.add(claims.nonce)
+        else:
+            digest = sha256(claims.nonce.encode()).hexdigest()
+            with closing(sqlite3.connect(self.ledger)) as db, db:
+                db.execute("CREATE TABLE IF NOT EXISTS sessions (digest TEXT PRIMARY KEY)")
+                try:
+                    db.execute("INSERT INTO sessions VALUES (?)", (digest,))
+                except sqlite3.IntegrityError as exc:
+                    raise ValueError("replayed session") from exc
         return claims.account, claims.role

@@ -1,5 +1,7 @@
 from dataclasses import replace
 import unittest
+import tempfile
+from pathlib import Path
 
 from identity_mock import Caller, Claims, MockOIDC
 
@@ -30,3 +32,13 @@ class IdentityTests(unittest.TestCase):
                          ("222222222222", "example-plan"))
         with self.assertRaises(ValueError):
             self.oidc.assume(self.claims, self.caller, "plan", 11)
+
+    def test_durable_replay(self):
+        with tempfile.TemporaryDirectory() as tmp:
+            def fresh():
+                return MockOIDC("222222222222", "us-east-1", self.roles, ledger=Path(tmp) / "nonces")
+            with self.assertRaises(ValueError):
+                fresh().assume(replace(self.claims, role="wrong"), self.caller, "plan", 11)
+            fresh().assume(self.claims, self.caller, "plan", 11)
+            with self.assertRaisesRegex(ValueError, "replayed"):
+                fresh().assume(self.claims, self.caller, "plan", 12)
