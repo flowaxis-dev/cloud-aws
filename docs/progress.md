@@ -12,3 +12,7 @@ Next step — Model OIDC session constraints, version promotion, readback and ro
 ## 2026-12-19 · F5
 
 [PR #1](https://github.com/flowaxis-dev/cloud-aws/pull/1) adds synthetic claims and single-writer Lambda version history. Six tests cover identity, session replay, receipt corruption, stale promotion, rollback and uncertain readback. All cloud data stays in memory. Next verify the Core integration and keep code ownership in the deployment adapter.
+
+## 2026-12-19 · F7 governance
+
+PR #1 verifies merge parents, route, secrets and applicable checks. Review the latest flowaxis-merge job on the current candidate. No ruleset was changed and no major version was published.

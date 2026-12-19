@@ -6,3 +6,4 @@ Use feature branches and reviewed PRs into release branches. Preserve protection
 Real operations, permissions changes and publication need separate authorization.
 Update progress and roadmap with test scope and outstanding risks.
 Test synthetic identity claims and alias readback without tokens, SDK clients or network calls. Keep rollback separately authorized.
+Preserve the flowaxis-merge result check and the read-only review workflow. Pin shared cross-repository workflows by commit.
