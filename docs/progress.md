@@ -1,0 +1,22 @@
+# Engineering checkpoint
+
+## 2026-12-19 · In-memory AWS publication receipt and identity checks
+
+Initial integration targets `release/0.1.0` from `feature/offline-foundation`.
+See the [pull request and checks](https://github.com/flowaxis-dev/cloud-aws/pulls?q=is%3Apr+head%3Afeature%2Foffline-foundation) for the exact head and merge candidate. Local scope only. No release or cloud qualification.
+
+Two unit tests covering target isolation, idempotence and receipt verification.
+
+Next step — Model OIDC session constraints, version promotion, readback and rollback. Decide code ownership with IaC before a pilot.
+
+## 2026-12-19 · F5
+
+[PR #1](https://github.com/flowaxis-dev/cloud-aws/pull/1) adds synthetic claims and single-writer Lambda version history. Six tests cover identity, session replay, receipt corruption, stale promotion, rollback and uncertain readback. All cloud data stays in memory. Next verify the Core integration and keep code ownership in the deployment adapter.
+
+## 2026-12-19 · F7 governance
+
+PR #1 verifies merge parents, route, secrets and applicable checks. Review the latest flowaxis-merge job on the current candidate. No ruleset was changed and no major version was published.
+
+Offline follow-up in PR #1. MockOIDC optionally records nonce hashes in a dedicated SQLite file outside the checkout. Reuse the same trusted path for all sessions. The default is still in memory. The independent ECR example verifies a synthetic Linux OCI manifest, config ID, gzip layer descriptor hashes and sizes against a pinned target and readback. It does not unpack layers, authenticate a registry, or deploy to ECS or EC2. Run python -m unittest discover -s tests. Core pins 0549312f for readback. Requalify any new rollout revision separately.
+
+PR #1 extends OCI readback with in-memory rollout and recovery scenarios for ECS and EC2. Twelve tests passed locally. The model rejects stale decisions, target drift, uncertain health, substituted manifests and unauthorized rollback. No network, host access or infrastructure changes.
