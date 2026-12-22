@@ -8,3 +8,4 @@
 Offline follow-up in PR #1. MockOIDC optionally records nonce hashes in a dedicated SQLite file outside the checkout. Reuse the same trusted path for all sessions. The default is still in memory. The independent ECR example verifies a synthetic Linux OCI manifest, config ID, gzip layer descriptor hashes and sizes against a pinned target and readback. It does not unpack layers, authenticate a registry, or deploy to ECS or EC2. Run python -m unittest discover -s tests. Core pins 0549312f for readback. Requalify any new rollout revision separately.
 
 - ECS and EC2 digest rollout and recovery under offline review. Durable service state, deployment mechanisms and operational approval remain open.
+- In review — Bootstrap change-set workflows. Next: run them once against a disposable account after the access stack is authorized.

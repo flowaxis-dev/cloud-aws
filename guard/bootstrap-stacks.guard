@@ -1,0 +1,23 @@
+# Rules for templates managed by the bootstrap proposer. IAM is never allowed here.
+let allowed = [
+  "AWS::KMS::Key", "AWS::KMS::Alias", "AWS::Lambda::LayerVersion",
+  "AWS::SSM::Parameter", "AWS::Logs::LogGroup"
+]
+
+rule only_allowed_types {
+  Resources.*.Type IN %allowed
+}
+
+rule retain_everything {
+  Resources.* {
+    DeletionPolicy == "Retain"
+    UpdateReplacePolicy == "Retain"
+  }
+}
+
+rule no_transforms_or_capabilities_tricks {
+  Transform not exists
+  Resources.*.Type != /^Custom::/
+  Resources.*.Type != /^AWS::CloudFormation::/
+  Resources.*.Type != /^AWS::IAM::/
+}

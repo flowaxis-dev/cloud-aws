@@ -1,0 +1,111 @@
+name: Bootstrap propose
+# Reusable workflow. Creates a CloudFormation change set for a reviewed template and never executes it.
+# Call it by immutable tag, for example flowaxis-dev/cloud-aws/.github/workflows/bootstrap-propose.yml@v1
+on:
+  workflow_call:
+    inputs:
+      prefix:
+        type: string
+        required: true
+      account-id:
+        type: string
+        required: true
+      region:
+        type: string
+        required: true
+      template-bucket:
+        type: string
+        required: true
+      stack:
+        type: string
+        required: true
+      template:
+        type: string
+        required: true
+        description: Path of the template in the calling repository, for example cfn/stacks/kms-key.yaml
+      parameters:
+        type: string
+        default: '[]'
+        description: JSON list of {ParameterKey, ParameterValue}
+    outputs:
+      change-set:
+        value: ${{ jobs.propose.outputs.change-set }}
+      template-sha256:
+        value: ${{ jobs.propose.outputs.template-sha256 }}
+permissions: {}
+jobs:
+  propose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: ${{ inputs.prefix }}-bootstrap-propose
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      change-set: ${{ steps.create.outputs.change-set }}
+      template-sha256: ${{ steps.create.outputs.template-sha256 }}
+    env:
+      PREFIX: ${{ inputs.prefix }}
+      ACCOUNT_ID: ${{ inputs.account-id }}
+      REGION: ${{ inputs.region }}
+      BUCKET: ${{ inputs.template-bucket }}
+      STACK: ${{ inputs.stack }}
+      TEMPLATE: ${{ inputs.template }}
+      PARAMETERS: ${{ inputs.parameters }}
+      GUARD_SHA256: 471e0bc96796c76bb29eb819deed467d0558c008b6445065c912fa06b176d75e
+    steps:
+      - name: Validate inputs
+        run: |
+          [[ "$ACCOUNT_ID" =~ ^[0-9]{12}$ ]] || { echo "bad account id"; exit 1; }
+          [[ "$REGION" =~ ^[a-z]{2}(-[a-z]+)+-[0-9]$ ]] || { echo "bad region"; exit 1; }
+          [[ "$BUCKET" =~ ^[a-z0-9][a-z0-9.-]{1,61}[a-z0-9]$ ]] || { echo "bad bucket"; exit 1; }
+          [[ "$TEMPLATE" =~ ^[A-Za-z0-9._/-]+\.(yaml|yml|json)$ && "$TEMPLATE" != *..* ]] || { echo "bad template path"; exit 1; }
+          echo "$PARAMETERS" | python3 -c 'import json,sys; v=json.load(sys.stdin); assert isinstance(v,list) and all(set(i)<={"ParameterKey","ParameterValue"} for i in v)'
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          path: caller
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: flowaxis-dev/cloud-aws
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+          path: library
+      - name: Static gate
+        run: |
+          python3 library/bootstrap_gate.py template --prefix "$PREFIX" --stack "$STACK" --file "caller/$TEMPLATE"
+      - name: cfn-lint and cfn-guard
+        run: |
+          python3 -m venv "$RUNNER_TEMP/venv"
+          "$RUNNER_TEMP/venv/bin/pip" install --quiet cfn-lint==1.64.0
+          curl -fsSL -o "$RUNNER_TEMP/guard.tgz" https://github.com/aws-cloudformation/cloudformation-guard/releases/download/3.4.0/cfn-guard-v3-ubuntu-latest.tar.gz
+          echo "$GUARD_SHA256  $RUNNER_TEMP/guard.tgz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/guard" && tar -xzf "$RUNNER_TEMP/guard.tgz" -C "$RUNNER_TEMP/guard"
+          "$RUNNER_TEMP/venv/bin/cfn-lint" "caller/$TEMPLATE"
+          "$RUNNER_TEMP/guard/cfn-guard-v3-ubuntu-latest/cfn-guard" validate -r library/guard/bootstrap-stacks.guard -d "caller/$TEMPLATE"
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          role-to-assume: arn:aws:iam::${{ inputs.account-id }}:role/${{ inputs.prefix }}-workflow-proposer
+          aws-region: ${{ inputs.region }}
+          role-session-name: bootstrap-propose
+      - name: Publish template and create change set
+        id: create
+        run: |
+          set -euo pipefail
+          digest=$(sha256sum "caller/$TEMPLATE" | cut -d' ' -f1)
+          key="stacks/$digest/$(basename "$TEMPLATE")"
+          aws s3api put-object --bucket "$BUCKET" --key "$key" --body "caller/$TEMPLATE" >/dev/null
+          if aws cloudformation describe-stacks --stack-name "$STACK" >/dev/null 2>&1; then kind=UPDATE; else kind=CREATE; fi
+          name="gh-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
+          echo "$PARAMETERS" > "$RUNNER_TEMP/parameters.json"
+          aws cloudformation create-change-set \
+            --stack-name "$STACK" --change-set-name "$name" --change-set-type "$kind" \
+            --template-url "https://$BUCKET.s3.$REGION.amazonaws.com/$key" \
+            --parameters "file://$RUNNER_TEMP/parameters.json" \
+            --role-arn "arn:aws:iam::$ACCOUNT_ID:role/$PREFIX-cfn-exec" \
+            --description "sha256=$digest run=$GITHUB_RUN_ID" >/dev/null
+          aws cloudformation wait change-set-create-complete --stack-name "$STACK" --change-set-name "$name"
+          aws cloudformation describe-change-set --stack-name "$STACK" --change-set-name "$name" --output json > "$RUNNER_TEMP/changeset.json"
+          python3 library/bootstrap_gate.py changeset --file "$RUNNER_TEMP/changeset.json" --require-available | tee -a "$GITHUB_STEP_SUMMARY"
+          echo "change-set=$name" >> "$GITHUB_OUTPUT"
+          echo "template-sha256=$digest" >> "$GITHUB_OUTPUT"

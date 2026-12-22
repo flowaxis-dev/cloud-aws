@@ -1,0 +1,20 @@
+# Bootstrap workflows (draft)
+
+Two reusable workflows run CloudFormation change sets for a small, reviewed set of resource types. They have no triggers of their own and create no stacks directly. Call them by immutable tag, for example `flowaxis-dev/cloud-aws/.github/workflows/bootstrap-propose.yml@v1`.
+
+| Workflow | Environment | AWS role | What it does |
+|---|---|---|---|
+| `bootstrap-propose.yml` | `<prefix>-bootstrap-propose` | `<prefix>-workflow-proposer` | Checks the stack name and the template, runs cfn-lint and cfn-guard, publishes the template to `stacks/<sha256>/` and creates a change set without capabilities. Prints a summary. Does not execute. |
+| `bootstrap-execute.yml` | `<prefix>-bootstrap-apply` | `<prefix>-workflow-executor` | After the environment reviewer approves, re-checks the change set and the template stored in it, then executes it and waits for a complete status. Never deletes a stack. |
+
+`bootstrap_gate.py` is the shared offline check. It refuses any IAM resource, custom resource, nested stack or transform, any type outside KMS key and alias, Lambda layer version, SSM parameter and log group, stack names outside `<prefix>-bootstrap-*`, capabilities, imports, and replacements or removals unless the caller passes `allow-replace` or `allow-remove`. `guard/bootstrap-stacks.guard` is a copy of the rules in `flowaxis-dev/bootstrap` (`cfn/guard`); change both together.
+
+The roles, the trust on `job_workflow_ref` at `refs/tags/<tag>` and the environment subjects come from the access template in `flowaxis-dev/bootstrap` (`cfn/access`). The workflow tag in that trust must match the tag the caller uses.
+
+## Validation done
+
+Unit tests for the gate cover allowed and refused templates, stack names and change sets, including an IAM role in a template and in a change set. `actionlint` passes except that it does not know `job.workflow_sha`, which core already uses. Workflows were not run and nothing was applied to AWS.
+
+## Limits
+
+Needs a real account to confirm the OIDC `job_workflow_ref` condition, `cloudformation:*` condition keys and the template stored with a change set. Termination protection and the protected environments are set by hand. Launching the access stack and the first run need separate authorization.

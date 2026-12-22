@@ -20,3 +20,7 @@ PR #1 verifies merge parents, route, secrets and applicable checks. Review the l
 Offline follow-up in PR #1. MockOIDC optionally records nonce hashes in a dedicated SQLite file outside the checkout. Reuse the same trusted path for all sessions. The default is still in memory. The independent ECR example verifies a synthetic Linux OCI manifest, config ID, gzip layer descriptor hashes and sizes against a pinned target and readback. It does not unpack layers, authenticate a registry, or deploy to ECS or EC2. Run python -m unittest discover -s tests. Core pins 0549312f for readback. Requalify any new rollout revision separately.
 
 PR #1 extends OCI readback with in-memory rollout and recovery scenarios for ECS and EC2. Twelve tests passed locally. The model rejects stale decisions, target drift, uncertain health, substituted manifests and unauthorized rollback. No network, host access or infrastructure changes.
+
+## 2026-12-22
+
+Draft reusable workflows `bootstrap-propose.yml` and `bootstrap-execute.yml` plus the offline gate `bootstrap_gate.py` and 13 unit tests. The gate refuses IAM, custom and nested resources, transforms, capabilities, stack names outside the prefix and unapproved replacement or removal. Twenty-five tests pass locally. Workflows are workflow_call only and were not run. No AWS access. See [bootstrap](bootstrap.md).
