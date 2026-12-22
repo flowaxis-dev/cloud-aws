@@ -1,0 +1,95 @@
+name: Bootstrap execute
+# Reusable workflow. Executes one reviewed change set after the protected environment is approved.
+# It never creates, updates or deletes stacks directly. Call it by immutable tag.
+on:
+  workflow_call:
+    inputs:
+      prefix:
+        type: string
+        required: true
+      account-id:
+        type: string
+        required: true
+      region:
+        type: string
+        required: true
+      stack:
+        type: string
+        required: true
+      change-set:
+        type: string
+        required: true
+      allow-replace:
+        type: boolean
+        default: false
+      allow-remove:
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  execute:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ inputs.prefix }}-bootstrap-apply
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PREFIX: ${{ inputs.prefix }}
+      ACCOUNT_ID: ${{ inputs.account-id }}
+      REGION: ${{ inputs.region }}
+      STACK: ${{ inputs.stack }}
+      CHANGE_SET: ${{ inputs.change-set }}
+      ALLOW_REPLACE: ${{ inputs.allow-replace }}
+      ALLOW_REMOVE: ${{ inputs.allow-remove }}
+    steps:
+      - name: Validate inputs
+        run: |
+          [[ "$ACCOUNT_ID" =~ ^[0-9]{12}$ ]] || { echo "bad account id"; exit 1; }
+          [[ "$REGION" =~ ^[a-z]{2}(-[a-z]+)+-[0-9]$ ]] || { echo "bad region"; exit 1; }
+          [[ "$CHANGE_SET" =~ ^[A-Za-z0-9-]{1,128}$ ]] || { echo "bad change set"; exit 1; }
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: flowaxis-dev/cloud-aws
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+          path: library
+      - name: Stack name gate
+        run: |
+          python3 - <<'PY'
+          import os, sys
+          sys.path.insert(0, "library")
+          from bootstrap_gate import check_stack_name
+          problems = check_stack_name(os.environ["PREFIX"], os.environ["STACK"])
+          if problems:
+              sys.exit("REFUSED: " + "; ".join(problems))
+          PY
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          role-to-assume: arn:aws:iam::${{ inputs.account-id }}:role/${{ inputs.prefix }}-workflow-executor
+          aws-region: ${{ inputs.region }}
+          role-session-name: bootstrap-execute
+      - name: Re-check template and change set
+        run: |
+          set -euo pipefail
+          aws cloudformation describe-change-set --stack-name "$STACK" --change-set-name "$CHANGE_SET" --output json > "$RUNNER_TEMP/changeset.json"
+          flags=(--require-available)
+          [ "$ALLOW_REPLACE" = "true" ] && flags+=(--allow-replace)
+          [ "$ALLOW_REMOVE" = "true" ] && flags+=(--allow-remove)
+          python3 library/bootstrap_gate.py changeset --file "$RUNNER_TEMP/changeset.json" "${flags[@]}" | tee -a "$GITHUB_STEP_SUMMARY"
+          aws cloudformation get-template --stack-name "$STACK" --change-set-name "$CHANGE_SET" --template-stage Original --query TemplateBody --output text > "$RUNNER_TEMP/template.txt"
+          python3 library/bootstrap_gate.py template --prefix "$PREFIX" --stack "$STACK" --file "$RUNNER_TEMP/template.txt"
+          echo "Retrieved template sha256: $(sha256sum "$RUNNER_TEMP/template.txt" | cut -d' ' -f1)" | tee -a "$GITHUB_STEP_SUMMARY"
+      - name: Execute change set
+        run: |
+          set -euo pipefail
+          status=$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].StackStatus' --output text)
+          aws cloudformation execute-change-set --stack-name "$STACK" --change-set-name "$CHANGE_SET"
+          if [ "$status" = "REVIEW_IN_PROGRESS" ]; then
+            aws cloudformation wait stack-create-complete --stack-name "$STACK"
+          else
+            aws cloudformation wait stack-update-complete --stack-name "$STACK"
+          fi
+          final=$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].StackStatus' --output text)
+          echo "Final stack status: $final" | tee -a "$GITHUB_STEP_SUMMARY"
+          case "$final" in CREATE_COMPLETE|UPDATE_COMPLETE) ;; *) exit 1 ;; esac
