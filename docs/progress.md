@@ -24,3 +24,7 @@ PR #1 extends OCI readback with in-memory rollout and recovery scenarios for ECS
 ## 2026-12-22
 
 Draft reusable workflows `bootstrap-propose.yml` and `bootstrap-execute.yml` plus the offline gate `bootstrap_gate.py` and 13 unit tests. The gate refuses IAM, custom and nested resources, transforms, capabilities, stack names outside the prefix and unapproved replacement or removal. Twenty-five tests pass locally. Workflows are workflow_call only and were not run. No AWS access. See [bootstrap](bootstrap.md).
+
+## 2026-12-23
+
+The bootstrap workflows check out the library from their own repository (`job.workflow_repository`) at `job.workflow_sha` instead of a fixed `flowaxis-dev/cloud-aws`, so they run unchanged from a copy in another organization. Pairs with the `WorkflowOrg` parameter of the access template in `flowaxis-dev/bootstrap`. Not run against AWS.
