@@ -1,6 +1,7 @@
 name: Bootstrap execute
 # Reusable workflow. Executes one reviewed change set after the protected environment is approved.
 # It never creates, updates or deletes stacks directly. Call it by immutable tag.
+# The library checkout uses this workflow's own repository and commit, so it also works from a copy in your org.
 on:
   workflow_call:
     inputs:
@@ -50,7 +51,7 @@ jobs:
           [[ "$CHANGE_SET" =~ ^[A-Za-z0-9-]{1,128}$ ]] || { echo "bad change set"; exit 1; }
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          repository: flowaxis-dev/cloud-aws
+          repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           persist-credentials: false
           path: library

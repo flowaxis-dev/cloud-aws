@@ -1,6 +1,6 @@
 # Bootstrap workflows (draft)
 
-Two reusable workflows run CloudFormation change sets for a small, reviewed set of resource types. They have no triggers of their own and create no stacks directly. Call them by immutable tag, for example `flowaxis-dev/cloud-aws/.github/workflows/bootstrap-propose.yml@v1`.
+Two reusable workflows run CloudFormation change sets for a small, reviewed set of resource types. They have no triggers of their own and create no stacks directly. Call them by immutable tag, for example `flowaxis-dev/cloud-aws/.github/workflows/bootstrap-propose.yml@v2`. They work from a copy in your own organization or consumed by tag from another one: the library checkout uses the workflow's own repository and commit (`job.workflow_repository` and `job.workflow_sha`), so nothing is fixed to `flowaxis-dev` and nothing runs in the organization that publishes them.
 
 | Workflow | Environment | AWS role | What it does |
 |---|---|---|---|

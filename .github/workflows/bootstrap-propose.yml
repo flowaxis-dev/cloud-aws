@@ -1,6 +1,7 @@
 name: Bootstrap propose
 # Reusable workflow. Creates a CloudFormation change set for a reviewed template and never executes it.
-# Call it by immutable tag, for example flowaxis-dev/cloud-aws/.github/workflows/bootstrap-propose.yml@v1
+# Call it by immutable tag, for example flowaxis-dev/cloud-aws/.github/workflows/bootstrap-propose.yml@v2,
+# or from your own copy. The library checkout uses this workflow's own repository and commit.
 on:
   workflow_call:
     inputs:
@@ -67,7 +68,7 @@ jobs:
           path: caller
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
-          repository: flowaxis-dev/cloud-aws
+          repository: ${{ job.workflow_repository }}
           ref: ${{ job.workflow_sha }}
           persist-credentials: false
           path: library
