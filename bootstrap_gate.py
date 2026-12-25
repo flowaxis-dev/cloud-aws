@@ -9,8 +9,6 @@ import re
 import sys
 
 ALLOWED_TYPES = frozenset({
-    "AWS::KMS::Key",
-    "AWS::KMS::Alias",
     "AWS::Lambda::LayerVersion",
     "AWS::SSM::Parameter",
     "AWS::Logs::LogGroup",
