@@ -1,0 +1,112 @@
+name: Publish layer
+# Reusable workflow. Downloads a public file, checks it and each file inside, builds a reproducible layer ZIP
+# and creates layers/<sha256>.zip in the template bucket. The layer version itself still goes through
+# bootstrap-propose.yml and bootstrap-execute.yml.
+on:
+  workflow_call:
+    inputs:
+      prefix:
+        type: string
+        required: true
+      account-id:
+        type: string
+        required: true
+      region:
+        type: string
+        required: true
+      url:
+        type: string
+        required: true
+        description: Public https address of a ZIP, a TAR or one binary
+      sha256:
+        type: string
+        required: true
+        description: SHA-256 of the downloaded file
+      files:
+        type: string
+        required: true
+        description: >-
+          JSON list of {path, sha256, target, mode}. path is the name inside the archive, and is left out when the download
+          is the binary itself. target is the name inside the layer. mode is 0755 (default) or 0644
+      zip-sha256:
+        type: string
+        required: true
+        description: SHA-256 of the layer ZIP. A run with a wrong value prints the computed one and publishes nothing
+    outputs:
+      key:
+        description: Object key, layers/<sha256>.zip
+        value: ${{ jobs.publish.outputs.key }}
+permissions: {}
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+          path: library
+      - name: Download, check and build
+        env:
+          URL: ${{ inputs.url }}
+          SHA256: ${{ inputs.sha256 }}
+          FILES: ${{ inputs.files }}
+          ZIP_SHA256: ${{ inputs.zip-sha256 }}
+        run: >-
+          python3 library/layer_publish.py build --url "$URL" --sha256 "$SHA256" --files "$FILES"
+          --zip-sha256 "$ZIP_SHA256" --output "$RUNNER_TEMP/layer.zip"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        with:
+          name: layer-${{ inputs.zip-sha256 }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}/layer.zip
+          if-no-files-found: error
+          retention-days: 1
+  publish:
+    needs: build
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: ${{ inputs.prefix }}-layer-publish
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      key: ${{ steps.publish.outputs.key }}
+    env:
+      PREFIX: ${{ inputs.prefix }}
+      ACCOUNT_ID: ${{ inputs.account-id }}
+      REGION: ${{ inputs.region }}
+      ZIP_SHA256: ${{ inputs.zip-sha256 }}
+    steps:
+      - name: Check the account ID and hide it in the next steps
+        run: |
+          [[ "$ACCOUNT_ID" =~ ^[0-9]{12}$ ]] || { echo "bad account id"; exit 1; }
+          echo "::add-mask::$ACCOUNT_ID"
+      - name: Validate inputs
+        run: |
+          [[ "$PREFIX" =~ ^[a-z][a-z0-9-]{1,11}$ ]] || { echo "bad prefix"; exit 1; }
+          [[ "$REGION" =~ ^[a-z]{2}(-[a-z]+)+-[0-9]$ ]] || { echo "bad region"; exit 1; }
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+          path: library
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: layer-${{ inputs.zip-sha256 }}-${{ github.run_attempt }}
+          path: ${{ runner.temp }}
+          digest-mismatch: error
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          role-to-assume: arn:aws:iam::${{ inputs.account-id }}:role/${{ inputs.prefix }}-layer-publisher
+          aws-region: ${{ inputs.region }}
+          role-session-name: layer-publish
+      - name: Create the object by digest
+        id: publish
+        run: >-
+          python3 library/layer_publish.py publish "$RUNNER_TEMP/layer.zip"
+          --bucket "$PREFIX-templates-$ACCOUNT_ID-$REGION" --sha256 "$ZIP_SHA256"

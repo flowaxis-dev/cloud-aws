@@ -1,0 +1,96 @@
+name: Roles execute
+# Reusable workflow. Executes one change set of roles-propose.yml after the protected environment is approved.
+# It repeats the review and continues only with the SHA-256 that the reviewer approved. Call it by immutable tag,
+# from a workflow that starts only with workflow_dispatch.
+on:
+  workflow_call:
+    inputs:
+      prefix:
+        type: string
+        required: true
+      account-id:
+        type: string
+        required: true
+      region:
+        type: string
+        required: true
+      stack:
+        type: string
+        required: true
+      change-set:
+        type: string
+        required: true
+      review-sha256:
+        type: string
+        required: true
+        description: Printed by roles-propose.yml at the end of the review
+      allow-replace:
+        type: boolean
+        default: false
+      allow-remove:
+        type: boolean
+        default: false
+permissions: {}
+jobs:
+  execute:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    environment: ${{ inputs.prefix }}-iam-apply
+    concurrency:
+      group: roles-execute-${{ inputs.stack }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      id-token: write
+    env:
+      PREFIX: ${{ inputs.prefix }}
+      ACCOUNT_ID: ${{ inputs.account-id }}
+      REGION: ${{ inputs.region }}
+      STACK: ${{ inputs.stack }}
+      OWNER: ${{ github.repository_owner }}
+      OWNER_ID: ${{ github.repository_owner_id }}
+      CHANGE_SET: ${{ inputs.change-set }}
+      REVIEW_SHA256: ${{ inputs.review-sha256 }}
+      ALLOW_REPLACE: ${{ inputs.allow-replace }}
+      ALLOW_REMOVE: ${{ inputs.allow-remove }}
+    steps:
+      - name: Check the account ID and hide it in the next steps
+        env:
+          WORKFLOWS: ${{ job.workflow_repository }}
+        run: |
+          [[ "$ACCOUNT_ID" =~ ^[0-9]{12}$ ]] || { echo "bad account id"; exit 1; }
+          echo "::add-mask::$ACCOUNT_ID"
+          [[ "$WORKFLOWS" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ ]] || { echo "unknown workflow repository"; exit 1; }
+          echo "WORKFLOWS=$WORKFLOWS" >> "$GITHUB_ENV"
+      - name: Accept only a manual start
+        run: |
+          [ "$GITHUB_EVENT_NAME" = workflow_dispatch ] || { echo "start this workflow with workflow_dispatch"; exit 1; }
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+          path: library
+      - name: Install the YAML reader by hash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/roles"
+          "$RUNNER_TEMP/roles/bin/pip" install --quiet --require-hashes --only-binary :all: --no-deps -r library/requirements-roles.txt
+      - name: Validate inputs
+        run: >-
+          "$RUNNER_TEMP/roles/bin/python" library/roles_pipeline.py --prefix "$PREFIX" --stack "$STACK" --account "$ACCOUNT_ID"
+          --region "$REGION" --owner "$OWNER" --owner-id "$OWNER_ID" --workflow-repository "$WORKFLOWS"
+          check
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          role-to-assume: arn:aws:iam::${{ inputs.account-id }}:role/${{ inputs.prefix }}-iam-executor
+          aws-region: ${{ inputs.region }}
+          role-session-name: roles-execute
+      - name: Repeat the review and execute
+        run: |
+          set -euo pipefail
+          flags=()
+          [ "$ALLOW_REPLACE" != true ] || flags+=(--allow-replace)
+          [ "$ALLOW_REMOVE" != true ] || flags+=(--allow-remove)
+          "$RUNNER_TEMP/roles/bin/python" library/roles_pipeline.py --prefix "$PREFIX" --stack "$STACK" --account "$ACCOUNT_ID" \
+            --region "$REGION" --owner "$OWNER" --owner-id "$OWNER_ID" --workflow-repository "$WORKFLOWS" \
+            execute --change-set "$CHANGE_SET" --sha256 "$REVIEW_SHA256" "${flags[@]}"
