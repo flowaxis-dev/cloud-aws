@@ -7,9 +7,9 @@ Two reusable workflows run CloudFormation change sets for a small, reviewed set 
 | `bootstrap-propose.yml` | `<prefix>-bootstrap-propose` | `<prefix>-workflow-proposer` | Checks the stack name and the template, runs cfn-lint and cfn-guard, publishes the template to `stacks/<sha256>/` and creates a change set without capabilities. Prints a summary. Does not execute. |
 | `bootstrap-execute.yml` | `<prefix>-bootstrap-apply` | `<prefix>-workflow-executor` | After the environment reviewer approves, re-checks the change set and the template stored in it, then executes it and waits for a complete status. Never deletes a stack. |
 
-`bootstrap_gate.py` is the shared offline check. It refuses any IAM resource, custom resource, nested stack or transform, any type outside KMS key and alias, Lambda layer version, SSM parameter and log group, stack names outside `<prefix>-bootstrap-*`, capabilities, imports, and replacements or removals unless the caller passes `allow-replace` or `allow-remove`. `guard/bootstrap-stacks.guard` is a copy of the rules in `flowaxis-dev/bootstrap` (`cfn/guard`); change both together.
+`bootstrap_gate.py` is the shared offline check. It refuses any IAM resource, custom resource, nested stack or transform, any type outside Lambda layer version, SSM parameter and log group, stack names outside `<prefix>-bootstrap-*`, capabilities, imports, and replacements or removals unless the caller passes `allow-replace` or `allow-remove`. `guard/bootstrap-stacks.guard` is a copy of the rules in `flowaxis-dev/bootstrap` (`cfn/guard`); change both together.
 
-The roles, the trust on `job_workflow_ref` at `refs/tags/<tag>` and the environment subjects come from the access template in `flowaxis-dev/bootstrap` (`cfn/access`). The workflow tag in that trust must match the tag the caller uses.
+The roles, the trust on `job_workflow_ref` at `refs/tags/<tag>` and the environment subjects come from the access template in `flowaxis-dev/bootstrap` (`cfn/access`). The workflow tag in that trust must match the tag the caller uses. An access stack from `bootstrap` `v5` accepts only `v5` or later of these workflows, because `v4` still declares the KMS types.
 
 ## Validation done
 

@@ -52,7 +52,7 @@ class TemplateTests(unittest.TestCase):
             self.assertTrue(check_template(GOOD + f"  Other:\n    Type: {kind}\n"), kind)
 
     def test_rejects_other_types_and_custom_resources(self):
-        for kind in ("AWS::EC2::Instance", "Custom::Thing", "AWS::CloudFormation::Stack", "AWS::Serverless::Function"):
+        for kind in ("AWS::EC2::Instance", "AWS::KMS::Key", "AWS::KMS::Alias", "Custom::Thing", "AWS::CloudFormation::Stack", "AWS::Serverless::Function"):
             self.assertTrue(check_template(GOOD + f"  Other:\n    Type: {kind}\n"), kind)
 
     def test_rejects_transform_and_json_form(self):
@@ -79,6 +79,7 @@ class ChangeSetTests(unittest.TestCase):
 
     def test_rejects_iam_type_import_and_capabilities(self):
         self.assertTrue(check_changeset(described(change(kind="AWS::IAM::Role"))))
+        self.assertTrue(check_changeset(described(change(kind="AWS::KMS::Key"))))
         self.assertTrue(check_changeset(described(change(action="Import"))))
         self.assertTrue(check_changeset(described(change(), Capabilities=["CAPABILITY_IAM"])))
 
