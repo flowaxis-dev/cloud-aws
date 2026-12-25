@@ -23,6 +23,6 @@ Run python -m unittest discover -s tests -v. The tests use synthetic observation
 
 `.github/workflows/lambda-publish.yml` publishes a real ZIP. The `build` job tests and builds a Go module for ARM64 with the `runtime-go` packager and has no credentials. The `publish` job never runs application code. It checks the build digest and the binary, creates `<app>/<sha256>.zip` without overwriting and reads the checksum and version back.
 
-The output `artifact` is a JSON receipt for the variable `artifact` of the `iac-opentofu` deploy workflow. The publish role and bucket come from `cfn/access` in `flowaxis-dev/bootstrap`. With `enabled: false` no job runs.
+The output `artifact` is a JSON receipt for the variable `artifact` of the `iac-opentofu` deploy workflow. The publish role and bucket come from `cfn/access` in `flowaxis-dev/bootstrap`. The job uses the GitHub environment `<environment>-publish`, so reviewers on `<environment>` pause only the apply. With `enabled: false` no job runs.
 
 With `attest: true` the workflow also signs build provenance for the ZIP and verifies it before publishing. If signing or verification fails, nothing is published. GitHub offers attestations for public repositories, and for private ones only on Enterprise Cloud. Elsewhere leave it `false`: the SHA-256 check still applies, but there is no signed provenance. Callers grant `attestations: write`, `contents: read` and `id-token: write` in both cases, because GitHub checks the permissions of skipped jobs too.

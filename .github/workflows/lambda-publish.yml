@@ -135,7 +135,7 @@ jobs:
       (needs.attest.result == 'success' || (!inputs.attest && needs.attest.result == 'skipped'))
     runs-on: ubuntu-24.04
     timeout-minutes: 10
-    environment: ${{ inputs.environment }}
+    environment: ${{ inputs.environment }}-publish
     permissions:
       contents: read
       id-token: write
