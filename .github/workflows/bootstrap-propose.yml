@@ -23,7 +23,7 @@ on:
       template:
         type: string
         required: true
-        description: Path of the template in the calling repository, for example cfn/stacks/kms-key.yaml
+        description: Path of the template in the calling repository, for example cfn/stacks/ssm-parameter.yaml
       parameters:
         type: string
         default: '[]'
