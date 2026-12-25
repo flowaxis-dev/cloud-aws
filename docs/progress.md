@@ -32,3 +32,5 @@ The bootstrap workflows check out the library from their own repository (`job.wo
 ## 2026-12-25
 
 `lambda-publish.yml` and `lambda_publish.py` publish an ARM64 Lambda ZIP by digest to a versioned bucket. Seven tests with a fake AWS CLI cover the receipt, repeated publication, corrupt readback, an unversioned bucket, denied upload, unexpected packages and a changed build. The checker also accepted a real ZIP built from the `runtime-go` example, and two builds had the same digest. The workflow was not run and nothing was uploaded to AWS.
+
+`lambda-publish.yml` gained the option `attest`, which signs and verifies build provenance before publishing. `bootstrap-propose.yml` now declares its resource types, as the access template requires, and no longer treats every failed read as a missing stack: only "does not exist" creates one, a stack that was only proposed is still a creation, and a denied read stops. The step runs in the tests with a fake AWS CLI. Attestation was not exercised.

@@ -76,6 +76,17 @@ def check_changeset(described, allow_replace=False, allow_remove=False, require_
     return problems
 
 
+def change_set_type(status, error):
+    """CREATE for a stack that is absent or was only proposed, UPDATE for a real one. Any other error stops."""
+    if error:
+        if "ValidationError" in error and "does not exist" in error:
+            return "CREATE"
+        raise ValueError("the stack could not be read: " + " ".join(error.split())[:300])
+    if not re.fullmatch(r"[A-Z_]+", status):
+        raise ValueError("the stack status is missing")
+    return "CREATE" if status == "REVIEW_IN_PROGRESS" else "UPDATE"
+
+
 def summary(described):
     rows = ["| Resource | Type | Action | Replacement |", "|---|---|---|---|"]
     for change in described.get("Changes", []):
@@ -98,7 +109,21 @@ def main(argv=None):
     chg.add_argument("--allow-replace", action="store_true")
     chg.add_argument("--allow-remove", action="store_true")
     chg.add_argument("--require-available", action="store_true")
+    kind = sub.add_parser("kind", help="change set type from the result of describe-stacks")
+    kind.add_argument("--status", required=True)
+    kind.add_argument("--error", required=True)
+    sub.add_parser("types", help="resource types that a change set may declare")
     args = parser.parse_args(argv)
+    if args.mode == "types":
+        print("\n".join(sorted(ALLOWED_TYPES)))
+        return 0
+    if args.mode == "kind":
+        try:
+            print(change_set_type(args.status.strip(), args.error.strip()))
+        except ValueError as error:
+            print(f"REFUSED: {error}", file=sys.stderr)
+            return 1
+        return 0
     if args.mode == "template":
         with open(args.file, encoding="utf-8") as handle:
             problems = check_stack_name(args.prefix, args.stack) + check_template(handle.read())
