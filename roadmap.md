@@ -9,3 +9,4 @@ Offline follow-up in PR #1. MockOIDC optionally records nonce hashes in a dedica
 
 - ECS and EC2 digest rollout and recovery under offline review. Durable service state, deployment mechanisms and operational approval remain open.
 - In review — Bootstrap change-set workflows. Next: run them once against a disposable account after the access stack is authorized.
+- In review — real Lambda publication by digest. Next: tag as `v4` after merge, then publish once in a real account with authorization.

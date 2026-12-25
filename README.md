@@ -18,3 +18,9 @@ Offline follow-up in PR #1. MockOIDC optionally records nonce hashes in a dedica
 MockRollout models a single writer for one ECS cluster, service and container or one EC2 deployment group. A trusted fixture supplies the target, identity and expiring decision. Stage checks the reviewed manifest reference, platform, config and compressed blobs with verify_image. A consumed operation cannot be retried. Until a healthy, exact-target observation arrives, all further changes are blocked. A healthy observation of the old version resolves an unchanged deployment. Use a new rollback decision for the immediately previous verified digest.
 
 Run python -m unittest discover -s tests -v. The tests use synthetic observations and identities. History is in memory. This model does not render a task definition, update instances, authenticate to ECR, or infer a host transport.
+
+## Lambda publication
+
+`.github/workflows/lambda-publish.yml` publishes a real ZIP. The `build` job tests and builds a Go module for ARM64 with the `runtime-go` packager and has no credentials. The `publish` job never runs application code. It checks the build digest and the binary, creates `<app>/<sha256>.zip` without overwriting and reads the checksum and version back.
+
+The output `artifact` is a JSON receipt for the variable `artifact` of the `iac-opentofu` deploy workflow. The publish role and bucket come from `cfn/access` in `flowaxis-dev/bootstrap`. With `enabled: false` no job runs.

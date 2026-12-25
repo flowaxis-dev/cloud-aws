@@ -28,3 +28,7 @@ Draft reusable workflows `bootstrap-propose.yml` and `bootstrap-execute.yml` plu
 ## 2026-12-23
 
 The bootstrap workflows check out the library from their own repository (`job.workflow_repository`) at `job.workflow_sha` instead of a fixed `flowaxis-dev/cloud-aws`, so they run unchanged from a copy in another organization. Pairs with the `WorkflowOrg` parameter of the access template in `flowaxis-dev/bootstrap`. Not run against AWS.
+
+## 2026-12-25
+
+`lambda-publish.yml` and `lambda_publish.py` publish an ARM64 Lambda ZIP by digest to a versioned bucket. Seven tests with a fake AWS CLI cover the receipt, repeated publication, corrupt readback, an unversioned bucket, denied upload, unexpected packages and a changed build. The checker also accepted a real ZIP built from the `runtime-go` example, and two builds had the same digest. The workflow was not run and nothing was uploaded to AWS.
