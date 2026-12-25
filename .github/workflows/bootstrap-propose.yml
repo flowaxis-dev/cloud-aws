@@ -96,13 +96,19 @@ jobs:
           digest=$(sha256sum "caller/$TEMPLATE" | cut -d' ' -f1)
           key="stacks/$digest/$(basename "$TEMPLATE")"
           aws s3api put-object --bucket "$BUCKET" --key "$key" --body "caller/$TEMPLATE" >/dev/null
-          if aws cloudformation describe-stacks --stack-name "$STACK" >/dev/null 2>&1; then kind=UPDATE; else kind=CREATE; fi
+          failure=""
+          status=$(aws cloudformation describe-stacks --stack-name "$STACK" --query 'Stacks[0].StackStatus' --output text 2>"$RUNNER_TEMP/describe.err") \
+            || failure=$(cat "$RUNNER_TEMP/describe.err"; echo "describe-stacks failed")
+          kind=$(python3 library/bootstrap_gate.py kind --status "$status" --error "$failure")
+          mapfile -t types < <(python3 library/bootstrap_gate.py types)
+          [[ ${#types[@]} -gt 0 ]] || { echo "no resource types"; exit 1; }
           name="gh-${GITHUB_RUN_ID}-${GITHUB_RUN_ATTEMPT}"
           echo "$PARAMETERS" > "$RUNNER_TEMP/parameters.json"
           aws cloudformation create-change-set \
             --stack-name "$STACK" --change-set-name "$name" --change-set-type "$kind" \
             --template-url "https://$BUCKET.s3.$REGION.amazonaws.com/$key" \
             --parameters "file://$RUNNER_TEMP/parameters.json" \
+            --resource-types "${types[@]}" \
             --role-arn "arn:aws:iam::$ACCOUNT_ID:role/$PREFIX-cfn-exec" \
             --description "sha256=$digest run=$GITHUB_RUN_ID" >/dev/null
           aws cloudformation wait change-set-create-complete --stack-name "$STACK" --change-set-name "$name"
