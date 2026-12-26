@@ -11,3 +11,4 @@ Offline follow-up in PR #1. MockOIDC optionally records nonce hashes in a dedica
 - In review — Bootstrap change-set workflows. Next: run them once against a disposable account after the access stack is authorized.
 - In review — real Lambda publication by digest. Next: tag as `v4` after merge, then publish once in a real account with authorization.
 - In review — KMS types removed from the bootstrap workflows. Next: tag as `v5` after merge, together with `bootstrap` `v5`.
+- In review — Roles and layer archives through the pipeline. `roles-propose.yml` and `check.yml` use the `bootstrap` `v7` commit. Next: tag as `v6` after merge, then adopt one application stack with authorization.

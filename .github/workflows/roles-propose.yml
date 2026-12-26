@@ -1,0 +1,120 @@
+name: Roles propose
+# Reusable workflow. Creates a change set for a stack with IAM roles and prints every role, trust and policy.
+# It never executes. Stacks <prefix>-app-<app> use lambda-app.yaml from flowaxis-dev/bootstrap, at the commit below.
+# Stacks <prefix>-roles-<name> use a template of the calling repository. Call it by immutable tag.
+on:
+  workflow_call:
+    inputs:
+      prefix:
+        type: string
+        required: true
+      account-id:
+        type: string
+        required: true
+      region:
+        type: string
+        required: true
+      stack:
+        type: string
+        required: true
+        description: <prefix>-app-<app> or <prefix>-roles-<name>
+      template:
+        type: string
+        default: ''
+        description: Template in the calling repository. Required for <prefix>-roles-*, not accepted for <prefix>-app-*
+      parameters:
+        type: string
+        default: '[]'
+        description: JSON list of {ParameterKey, ParameterValue}. A parameter that is left out goes back to its default
+    outputs:
+      change-set:
+        value: ${{ jobs.propose.outputs.change-set }}
+      review-sha256:
+        description: Pass it to roles-execute.yml after reading the review
+        value: ${{ jobs.propose.outputs.review-sha256 }}
+permissions: {}
+jobs:
+  propose:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    environment: ${{ inputs.prefix }}-iam-propose
+    permissions:
+      contents: read
+      id-token: write
+    outputs:
+      change-set: ${{ steps.create.outputs.change-set }}
+      review-sha256: ${{ steps.create.outputs.review-sha256 }}
+    env:
+      PREFIX: ${{ inputs.prefix }}
+      ACCOUNT_ID: ${{ inputs.account-id }}
+      REGION: ${{ inputs.region }}
+      STACK: ${{ inputs.stack }}
+      OWNER: ${{ github.repository_owner }}
+      OWNER_ID: ${{ github.repository_owner_id }}
+      TEMPLATE: ${{ inputs.template }}
+      PARAMETERS: ${{ inputs.parameters }}
+      GUARD_SHA256: 471e0bc96796c76bb29eb819deed467d0558c008b6445065c912fa06b176d75e
+    steps:
+      - name: Check the account ID and hide it in the next steps
+        env:
+          WORKFLOWS: ${{ job.workflow_repository }}
+        run: |
+          [[ "$ACCOUNT_ID" =~ ^[0-9]{12}$ ]] || { echo "bad account id"; exit 1; }
+          echo "::add-mask::$ACCOUNT_ID"
+          [[ "$WORKFLOWS" =~ ^[A-Za-z0-9-]+/[A-Za-z0-9._-]+$ ]] || { echo "unknown workflow repository"; exit 1; }
+          echo "WORKFLOWS=$WORKFLOWS" >> "$GITHUB_ENV"
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          persist-credentials: false
+          path: library
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          repository: flowaxis-dev/bootstrap
+          ref: 65ad25694565e4998692d930483c0847a1d380d5 # v7
+          persist-credentials: false
+          path: bootstrap
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with:
+          persist-credentials: false
+          path: caller
+      - name: Install the YAML reader by hash
+        run: |
+          python3 -m venv "$RUNNER_TEMP/roles"
+          "$RUNNER_TEMP/roles/bin/pip" install --quiet --require-hashes --only-binary :all: --no-deps -r library/requirements-roles.txt
+      - name: Validate inputs and choose the template
+        run: |
+          set -euo pipefail
+          scope=$("$RUNNER_TEMP/roles/bin/python" library/roles_pipeline.py --prefix "$PREFIX" --stack "$STACK" --account "$ACCOUNT_ID" \
+            --region "$REGION" --owner "$OWNER" --owner-id "$OWNER_ID" --workflow-repository "$WORKFLOWS" check)
+          if [ "$scope" = app ]; then
+            [ -z "$TEMPLATE" ] || { echo "an application stack uses the library template: leave template empty"; exit 1; }
+            source=bootstrap/cfn/access/lambda-app.yaml
+          else
+            [[ "$TEMPLATE" =~ ^[A-Za-z0-9._/-]+\.ya?ml$ && "/$TEMPLATE" != */../* && "$TEMPLATE" != /* ]] || { echo "bad template path"; exit 1; }
+            source="caller/$TEMPLATE"
+            [[ "$(realpath -e "$source")" == "$(realpath caller)"/* ]] || { echo "the template must be a file of the repository"; exit 1; }
+          fi
+          echo "SOURCE=$source" >> "$GITHUB_ENV"
+      - name: cfn-lint and cfn-guard
+        run: |
+          set -euo pipefail
+          python3 -m venv "$RUNNER_TEMP/lint"
+          "$RUNNER_TEMP/lint/bin/pip" install --quiet cfn-lint==1.64.0
+          curl -fsSL -o "$RUNNER_TEMP/guard.tgz" https://github.com/aws-cloudformation/cloudformation-guard/releases/download/3.4.0/cfn-guard-v3-ubuntu-latest.tar.gz
+          echo "$GUARD_SHA256  $RUNNER_TEMP/guard.tgz" | sha256sum -c -
+          mkdir "$RUNNER_TEMP/guard" && tar -xzf "$RUNNER_TEMP/guard.tgz" -C "$RUNNER_TEMP/guard"
+          "$RUNNER_TEMP/lint/bin/cfn-lint" "$SOURCE"
+          "$RUNNER_TEMP/guard/cfn-guard-v3-ubuntu-latest/cfn-guard" validate -r bootstrap/cfn/guard/bootstrap-access.guard -d "$SOURCE"
+      - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
+        with:
+          role-to-assume: arn:aws:iam::${{ inputs.account-id }}:role/${{ inputs.prefix }}-iam-proposer
+          aws-region: ${{ inputs.region }}
+          role-session-name: roles-propose
+      - name: Create the change set and print the review
+        id: create
+        run: >-
+          "$RUNNER_TEMP/roles/bin/python" library/roles_pipeline.py --prefix "$PREFIX" --stack "$STACK" --account "$ACCOUNT_ID"
+          --region "$REGION" --owner "$OWNER" --owner-id "$OWNER_ID" --workflow-repository "$WORKFLOWS"
+          propose --template "$SOURCE" --parameters "$PARAMETERS" --name "gh-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT"
