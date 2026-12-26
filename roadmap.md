@@ -13,3 +13,5 @@ Offline follow-up in PR #1. MockOIDC optionally records nonce hashes in a dedica
 - In review — KMS types removed from the bootstrap workflows. Next: tag as `v5` after merge, together with `bootstrap` `v5`.
 - In review — Roles and layer archives through the pipeline. `roles-propose.yml` and `check.yml` use the `bootstrap` `v7` commit. Tagged as `v6`.
 - In review — Two environments, `sandbox` and `prod`, and the central publish role. Next: tag as `v7` after `bootstrap` `v8`, then confirm the subject `repository_id:<ID>` with one publication in a real account.
+
+- Release flow in use: pull requests and tags are created by Core `flow.yml`. Next: confirm the first automatic tag of this repository.
