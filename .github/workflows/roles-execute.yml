@@ -1,10 +1,14 @@
 name: Roles execute
-# Reusable workflow. Executes one change set of roles-propose.yml after the protected environment is approved.
-# It repeats the review and continues only with the SHA-256 that the reviewer approved. Call it by immutable tag,
+# Reusable workflow. Executes one change set of roles-propose.yml, in the same run or in a later one.
+# It repeats the review and continues only with the SHA-256 that the proposal printed. Call it by immutable tag,
 # from a workflow that starts only with workflow_dispatch.
 on:
   workflow_call:
     inputs:
+      environment:
+        description: sandbox (from release/**) or prod (from main). The environment of the account
+        type: string
+        required: true
       prefix:
         type: string
         required: true
@@ -35,7 +39,7 @@ jobs:
   execute:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    environment: ${{ inputs.prefix }}-iam-apply
+    environment: ${{ inputs.environment }}
     concurrency:
       group: roles-execute-${{ inputs.stack }}
       cancel-in-progress: false

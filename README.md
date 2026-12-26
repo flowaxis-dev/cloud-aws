@@ -21,12 +21,12 @@ Run python -m unittest discover -s tests -v. The tests use synthetic observation
 
 ## Lambda publication
 
-`.github/workflows/lambda-publish.yml` publishes a real ZIP. The `build` job tests and builds a Go module for ARM64 with the `runtime-go` packager and has no credentials. The `publish` job never runs application code. It checks the build digest and the binary, creates `<app>/<sha256>.zip` without overwriting and reads the checksum and version back.
+`.github/workflows/lambda-publish.yml` publishes a real ZIP. The `build` job tests and builds a Go module for ARM64 with the `runtime-go` packager and has no credentials. The `publish` job never runs application code. It checks the build digest and the binary, creates `repository_id:<ID>/<sha256>.zip` without overwriting and reads the checksum and version back.
 
-The output `artifact` is a JSON receipt for the variable `artifact` of the `iac-opentofu` deploy workflow. The publish role and bucket come from `cfn/access` in `flowaxis-dev/bootstrap`. The job uses the GitHub environment `<environment>-publish`, so reviewers on `<environment>` pause only the apply. With `enabled: false` no job runs.
+The output `artifact` is a JSON receipt for the variable `artifact` of the `iac-opentofu` deploy workflow. The role `<prefix>-publish` and the bucket come from the `<prefix>-access` stack in `flowaxis-dev/bootstrap`, so the caller passes only `prefix`, account and region. The role can write only under the ID of the repository that runs, which GitHub puts in the token. The job uses the environment `sandbox`, from `release/**`, or `prod`, from `main`. The repository must ask GitHub for the subject `repository_id:<ID>` first: see the setup in `flowaxis-dev/core`, `docs/pipeline-v2.md`. With `enabled: false` no job runs.
 
 With `attest: true` the workflow also signs build provenance for the ZIP and verifies it before publishing. If signing or verification fails, nothing is published. GitHub offers attestations for public repositories, and for private ones only on Enterprise Cloud. Elsewhere leave it `false`: the SHA-256 check still applies, but there is no signed provenance. Callers grant `attestations: write`, `contents: read` and `id-token: write` in both cases, because GitHub checks the permissions of skipped jobs too.
 
 ## Roles and layers
 
-`roles-propose.yml` and `roles-execute.yml` review and apply stacks with IAM roles under fixed permissions boundaries. `layer-publish.yml` builds a checked, reproducible layer ZIP from a public file and publishes it by digest. See [roles and layers](docs/roles.md) for use, limits and the migration from `v5`.
+`roles-propose.yml` and `roles-execute.yml` show and apply, in one run, stacks with IAM roles under fixed permissions boundaries. `layer-publish.yml` builds a checked, reproducible layer ZIP from a public file and publishes it by digest. See [roles and layers](docs/roles.md) for use, limits and migration.

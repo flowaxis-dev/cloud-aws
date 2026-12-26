@@ -1,10 +1,14 @@
 name: Bootstrap execute
-# Reusable workflow. Executes one reviewed change set after the protected environment is approved.
+# Reusable workflow. Executes one change set of bootstrap-propose.yml, in the same run or in a later one.
 # It never creates, updates or deletes stacks directly. Call it by immutable tag.
 # The library checkout uses this workflow's own repository and commit, so it also works from a copy in your org.
 on:
   workflow_call:
     inputs:
+      environment:
+        description: sandbox (from release/**) or prod (from main). The environment of the account
+        type: string
+        required: true
       prefix:
         type: string
         required: true
@@ -31,7 +35,7 @@ jobs:
   execute:
     runs-on: ubuntu-24.04
     timeout-minutes: 30
-    environment: ${{ inputs.prefix }}-bootstrap-apply
+    environment: ${{ inputs.environment }}
     permissions:
       contents: read
       id-token: write

@@ -43,7 +43,7 @@ class MockOIDC:
         self.seen = set()
 
     def assume(self, claims, expected, operation, now):
-        if (not all(vars(expected).values()) or expected.environment not in ("hom", "prod")
+        if (not all(vars(expected).values()) or expected.environment not in ("sandbox", "prod")
                 or operation not in self.roles or not claims.nonce or claims.nonce in self.seen
                 or not claims.issued <= now < claims.expires):
             raise ValueError("invalid, expired or replayed session")

@@ -17,7 +17,7 @@ class Target:
 
     def __post_init__(self):
         # ECS cluster/service/container or one EC2 deployment group.
-        if (self.environment not in ("hom", "prod") or not self.role
+        if (self.environment not in ("sandbox", "prod") or not self.role
                 or len(self.resources) != {"ecs": 3, "ec2": 1}.get(self.service)
                 or not all(self.resources)):
             raise ValueError("unbound rollout target")

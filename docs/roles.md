@@ -1,12 +1,12 @@
 # Roles and layers through the pipeline
 
-After the first manual launch of `<prefix>-access`, stacks with IAM roles and layer archives no longer need a person with AWS credentials. Three reusable workflows do it, with their own roles from `flowaxis-dev/bootstrap` `v7`.
+After the first manual launch of `<prefix>-access`, stacks with IAM roles and layer archives no longer need a person with AWS credentials. Three reusable workflows do it, with their own roles from `flowaxis-dev/bootstrap` `v8`.
 
 | Workflow | Environment | AWS role | What it does |
 |---|---|---|---|
-| `roles-propose.yml` | `<prefix>-iam-propose` | `<prefix>-iam-proposer` | Creates a change set and prints every role, trust and policy in full, with the difference from the running stack and a review SHA-256. Never executes. |
-| `roles-execute.yml` | `<prefix>-iam-apply` | `<prefix>-iam-executor` | Repeats the review on the change set in AWS and executes only with the same SHA-256. |
-| `layer-publish.yml` | `<prefix>-layer-publish` | `<prefix>-layer-publisher` | Builds a checked, reproducible ZIP and creates `layers/<sha256>.zip`. |
+| `roles-propose.yml` | `sandbox` or `prod` | `<prefix>-iam-proposer` | Creates a change set and prints every role, trust and policy in full, with the difference from the running stack and a review SHA-256. Never executes. |
+| `roles-execute.yml` | `sandbox` or `prod` | `<prefix>-iam-executor` | Repeats the review on the change set in AWS and executes only with the same SHA-256. |
+| `layer-publish.yml` | `sandbox` or `prod` | `<prefix>-layer-publisher` | Builds a checked, reproducible ZIP and creates `layers/<sha256>.zip`. |
 
 `<prefix>-cfn-exec` and the `bootstrap-*` workflows stay without IAM.
 
@@ -14,7 +14,7 @@ After the first manual launch of `<prefix>-access`, stacks with IAM roles and la
 
 | Stack | Template | Content |
 |---|---|---|
-| `<prefix>-app-<app>` | `cfn/access/lambda-app.yaml` of `flowaxis-dev/bootstrap`, at the commit fixed in `roles-propose.yml` | publish, plan and apply roles of one application |
+| `<prefix>-app-<app>` | `cfn/access/lambda-app.yaml` of `flowaxis-dev/bootstrap`, at the commit fixed in `roles-propose.yml` | publish, plan and apply roles of one application. Older model: new repositories use the central roles of `<prefix>-access` |
 | `<prefix>-roles-<name>` | a YAML file of the calling repository | roles and policies `<prefix>-roles-<name>` or `<prefix>-roles-<name>-*` |
 
 ```yaml
@@ -22,39 +22,41 @@ name: Roles
 on:
   workflow_dispatch:
     inputs:
-      step: {type: choice, options: [propose, execute], required: true}
       stack: {type: string, required: true}
       template: {type: string, default: ''}
       parameters: {type: string, default: '[]'}
-      change-set: {type: string, default: ''}
-      review-sha256: {type: string, default: ''}
+      execute: {type: boolean, default: true, description: Turn off to see the review only}
       allow-remove: {type: boolean, default: false}
 permissions: {}
 jobs:
   propose:
-    if: inputs.step == 'propose'
     permissions: {contents: read, id-token: write}
-    uses: flowaxis-dev/cloud-aws/.github/workflows/roles-propose.yml@v6
+    uses: flowaxis-dev/cloud-aws/.github/workflows/roles-propose.yml@v7
     with:
+      environment: prod
       prefix: fx
-      account-id: ${{ vars.AWS_ACCOUNT_ID }}
+      account-id: '222222222222'
       region: us-east-1
       stack: ${{ inputs.stack }}
       template: ${{ inputs.template }}
       parameters: ${{ inputs.parameters }}
   execute:
-    if: inputs.step == 'execute'
+    needs: propose
+    if: inputs.execute
     permissions: {contents: read, id-token: write}
-    uses: flowaxis-dev/cloud-aws/.github/workflows/roles-execute.yml@v6
+    uses: flowaxis-dev/cloud-aws/.github/workflows/roles-execute.yml@v7
     with:
+      environment: prod
       prefix: fx
-      account-id: ${{ vars.AWS_ACCOUNT_ID }}
+      account-id: '222222222222'
       region: us-east-1
       stack: ${{ inputs.stack }}
-      change-set: ${{ inputs.change-set }}
-      review-sha256: ${{ inputs.review-sha256 }}
+      change-set: ${{ needs.propose.outputs.change-set }}
+      review-sha256: ${{ needs.propose.outputs.review-sha256 }}
       allow-remove: ${{ inputs.allow-remove }}
 ```
+
+One run proposes and executes. The SHA-256 passes from one job to the other, so what runs is what the first job printed. The environment is that of the account: `prod` runs from `main` and `sandbox` from `release/**`.
 
 Always send every parameter that differs from its default. A parameter that is left out goes back to the default, and the review shows it.
 
@@ -70,15 +72,16 @@ Always send every parameter that differs from its default. A parameter that is l
 - `Remove` and `Replacement`, unless `roles-execute.yml` receives `allow-remove` or `allow-replace`.
 - Another change set, or the same one with other content: the SHA-256 changes.
 
-IAM repeats the rules about scope, names, boundary and execution role. The content of trusts and policies, and the relation between a tag and an application, are checked only here and by the reviewer.
+IAM repeats the rules about scope, names, boundary and execution role. The content of trusts and policies, and the relation between a tag and an application, are checked only here, and by whoever reads the review.
 
 The review replaces the account ID with `<account>`. CloudFormation may cut long values. Then the review shows a warning and its content comes only from the template.
 
 ## Layer archives
 
 ```yaml
-    uses: flowaxis-dev/cloud-aws/.github/workflows/layer-publish.yml@v6
+    uses: flowaxis-dev/cloud-aws/.github/workflows/layer-publish.yml@v7
     with:
+      environment: prod
       prefix: fx
       account-id: ${{ vars.AWS_ACCOUNT_ID }}
       region: us-east-1
@@ -94,6 +97,12 @@ The ZIP differs from one made by hand, so its digest differs too. A layer that a
 
 The `publish` job can only create a new object. When `layers/<sha256>.zip` exists, the run ends well and changes nothing. The layer version still goes through `bootstrap-propose.yml` and `bootstrap-execute.yml`, with the output `key`.
 
+## Migrate from `v6`
+
+1. Tags: `bootstrap` `v8`, `cloud-aws` `v7` and `iac-opentofu` `v3`. Follow [Migrate to v8](https://github.com/flowaxis-dev/bootstrap/blob/main/cfn/README.md#migrate-to-v8) in `bootstrap`.
+2. Every workflow for infrastructure gained the required input `environment`, `sandbox` or `prod`. The environments `<prefix>-bootstrap-*`, `<prefix>-iam-*` and `<prefix>-layer-publish` are no longer used.
+3. `lambda-publish.yml` takes `prefix` instead of `publish-role` and `artifact-bucket`. It assumes `<prefix>-publish` in the environment `sandbox` or `prod`, and publishes to `repository_id:<ID>/`. A caller that still uses roles of `<prefix>-app-<app>` stays on the version in its `PublishTag`.
+
 ## Migrate from `v5`
 
 1. Tags: `bootstrap` `v7` and `cloud-aws` `v6`. `iac-opentofu` stays on `v2`.
@@ -103,4 +112,4 @@ The `publish` job can only create a new object. When `layers/<sha256>.zip` exist
 
 ## Limits
 
-Tests use a fake AWS CLI and the real `lambda-app.yaml`. The workflows were not run, and nothing was applied to AWS. The format of `AfterContext` in a real change set is the least certain part: if it differs, the proposal is refused and nothing changes. The template and the reviewer do not see changes made outside CloudFormation. Protected environments, their reviewers and their branch rule are set by hand.
+Tests use a fake AWS CLI and the real `lambda-app.yaml`. The workflows were not run, and nothing was applied to AWS. The format of `AfterContext` in a real change set is the least certain part: if it differs, the proposal is refused and nothing changes. The template and the review do not see changes made outside CloudFormation. The two environments and their branch rule are set by hand.
