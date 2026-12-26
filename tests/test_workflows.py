@@ -1,0 +1,38 @@
+"""Every job that reaches AWS runs in one of the two environments and assumes the role of its own file."""
+from pathlib import Path
+import re
+import unittest
+
+import yaml
+
+WORKFLOWS = Path(__file__).resolve().parents[1] / ".github/workflows"
+ROLES = {"bootstrap-propose": "workflow-proposer", "bootstrap-execute": "workflow-executor", "roles-propose": "iam-proposer",
+         "roles-execute": "iam-executor", "layer-publish": "layer-publisher", "lambda-publish": "publish"}
+
+
+class WorkflowTests(unittest.TestCase):
+    def setUp(self):
+        self.files = {name: yaml.safe_load((WORKFLOWS / f"{name}.yml").read_text(encoding="utf-8")) for name in ROLES}
+
+    def test_the_caller_gives_only_the_environment(self):
+        for name, body in self.files.items():
+            with self.subTest(name):
+                self.assertTrue(body[True]["workflow_call"]["inputs"]["environment"]["required"])
+                used = [job["environment"] for job in body["jobs"].values() if "environment" in job]
+                self.assertEqual(used, ["${{ inputs.environment }}"])
+
+    def test_roles_come_from_the_prefix(self):
+        for name, body in self.files.items():
+            assumed = [(step["with"]["role-to-assume"], "environment" in job) for job in body["jobs"].values() for step in job["steps"]
+                       if "aws-actions/configure-aws-credentials" in step.get("uses", "")]
+            self.assertEqual(assumed, [("arn:aws:iam::${{ inputs.account-id }}:role/${{ inputs.prefix }}-" + ROLES[name], True)], name)
+
+    def test_publication_names_the_repository_by_the_id_of_github(self):
+        text = (WORKFLOWS / "lambda-publish.yml").read_text(encoding="utf-8")
+        self.assertIn('--repository-id "$GITHUB_REPOSITORY_ID"', text)
+        self.assertNotRegex(text, r"GITHUB_REPOSITORY_ID:")
+        self.assertTrue(re.search(r"prod:refs/heads/main \| sandbox:refs/heads/release/\?\*\) ;;", text))
+
+
+if __name__ == "__main__":
+    unittest.main()

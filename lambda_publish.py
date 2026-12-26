@@ -9,6 +9,7 @@ import hashlib
 import json
 import os
 from pathlib import Path
+import re
 import struct
 import subprocess
 import sys
@@ -41,11 +42,13 @@ def aws(*arguments):
                           timeout=300, stdin=subprocess.DEVNULL)
 
 
-def publish(path, bucket, app, call=aws):
+def publish(path, bucket, repository_id, call=aws):
     check_zip(path)
+    if not re.fullmatch(r"[1-9][0-9]{0,19}", repository_id):
+        raise ValueError("the repository ID must be a number")
     raw = hashlib.sha256(path.read_bytes()).digest()
     checksum = base64.b64encode(raw).decode()
-    key = f"{app}/{base64.urlsafe_b64encode(raw).decode().rstrip('=')}.zip"
+    key = f"repository_id:{repository_id}/{base64.urlsafe_b64encode(raw).decode().rstrip('=')}.zip"
     done = call("put-object", "--bucket", bucket, "--key", key, "--body", str(path),
                 "--checksum-sha256", checksum, "--if-none-match", "*")
     if done.returncode == 0:
@@ -70,12 +73,12 @@ def main(arguments=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("zip", type=Path)
     parser.add_argument("--bucket", required=True)
-    parser.add_argument("--app", required=True)
+    parser.add_argument("--repository-id", required=True, help="folder of the repository in the bucket")
     parser.add_argument("--sha256", required=True, help="digest recorded by the build job")
     args = parser.parse_args(arguments)
     if hashlib.sha256(args.zip.read_bytes()).hexdigest() != args.sha256:
         raise ValueError("the ZIP does not match the build digest")
-    receipt = json.dumps(publish(args.zip, args.bucket, args.app), sort_keys=True)
+    receipt = json.dumps(publish(args.zip, args.bucket, args.repository_id), sort_keys=True)
     print(receipt)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:

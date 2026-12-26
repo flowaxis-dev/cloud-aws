@@ -5,6 +5,10 @@ name: Roles propose
 on:
   workflow_call:
     inputs:
+      environment:
+        description: sandbox (from release/**) or prod (from main). The environment of the account
+        type: string
+        required: true
       prefix:
         type: string
         required: true
@@ -30,14 +34,14 @@ on:
       change-set:
         value: ${{ jobs.propose.outputs.change-set }}
       review-sha256:
-        description: Pass it to roles-execute.yml after reading the review
+        description: Pass it to roles-execute.yml, so that it executes exactly what the review shows
         value: ${{ jobs.propose.outputs.review-sha256 }}
 permissions: {}
 jobs:
   propose:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    environment: ${{ inputs.prefix }}-iam-propose
+    environment: ${{ inputs.environment }}
     permissions:
       contents: read
       id-token: write

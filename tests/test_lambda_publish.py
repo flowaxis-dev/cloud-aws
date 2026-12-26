@@ -57,32 +57,32 @@ class PublishTests(unittest.TestCase):
 
     def test_receipt_is_bound_to_the_bytes(self):
         bucket = Bucket()
-        receipt = publish(self.path, "artifacts", "example-api", bucket)
+        receipt = publish(self.path, "artifacts", "20", bucket)
         raw = hashlib.sha256(self.path.read_bytes()).digest()
         self.assertEqual(base64.b64decode(receipt["sha256_base64"]), raw)
-        self.assertRegex(receipt["key"], r"^example-api/[A-Za-z0-9_-]{43}[.]zip$")
+        self.assertRegex(receipt["key"], r"^repository_id:20/[A-Za-z0-9_-]{43}[.]zip$")
         self.assertEqual(bucket.calls[1][1]["--version-id"], "v-1")
 
     def test_same_bytes_return_the_same_receipt(self):
         bucket = Bucket()
-        first = publish(self.path, "artifacts", "example-api", bucket)
-        self.assertEqual(publish(self.path, "artifacts", "example-api", bucket), first)
+        first = publish(self.path, "artifacts", "20", bucket)
+        self.assertEqual(publish(self.path, "artifacts", "20", bucket), first)
 
     def test_corrupt_readback(self):
         bucket = Bucket()
         bucket.corrupt = True
         with self.assertRaisesRegex(ValueError, "does not match"):
-            publish(self.path, "artifacts", "example-api", bucket)
+            publish(self.path, "artifacts", "20", bucket)
 
     def test_unversioned_bucket(self):
         with self.assertRaisesRegex(ValueError, "versioned"):
-            publish(self.path, "artifacts", "example-api", Bucket(versioned=False))
+            publish(self.path, "artifacts", "20", Bucket(versioned=False))
 
     def test_denied_upload(self):
         def denied(*_):
             return subprocess.CompletedProcess([], 254, "", "An error occurred (AccessDenied)")
         with self.assertRaisesRegex(ValueError, "AccessDenied"):
-            publish(self.path, "artifacts", "example-api", denied)
+            publish(self.path, "artifacts", "20", denied)
 
     def test_unexpected_packages(self):
         amd64 = ELF[:18] + struct.pack("<H", 62) + ELF[20:]
@@ -92,9 +92,14 @@ class PublishTests(unittest.TestCase):
                 self.pack(**case)
                 check_zip(self.path)
 
+    def test_only_a_repository_id_names_the_folder(self):
+        for name in ("", "0", "api", "20/..", "20:30"):
+            with self.subTest(name), self.assertRaisesRegex(ValueError, "repository ID"):
+                publish(self.path, "artifacts", name, Bucket())
+
     def test_build_digest_is_required(self):
         with self.assertRaisesRegex(ValueError, "build digest"):
-            main([str(self.path), "--bucket", "artifacts", "--app", "example-api", "--sha256", "0" * 64])
+            main([str(self.path), "--bucket", "artifacts", "--repository-id", "20", "--sha256", "0" * 64])
 
 
 if __name__ == "__main__":

@@ -5,6 +5,10 @@ name: Bootstrap propose
 on:
   workflow_call:
     inputs:
+      environment:
+        description: sandbox (from release/**) or prod (from main). The environment of the account
+        type: string
+        required: true
       prefix:
         type: string
         required: true
@@ -38,7 +42,7 @@ jobs:
   propose:
     runs-on: ubuntu-24.04
     timeout-minutes: 15
-    environment: ${{ inputs.prefix }}-bootstrap-propose
+    environment: ${{ inputs.environment }}
     permissions:
       contents: read
       id-token: write
