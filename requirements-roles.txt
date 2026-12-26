@@ -1,0 +1,4 @@
+# Only dependency of roles_gate.py, for Linux x86-64 with Python 3.12 or 3.13.
+pyyaml==6.0.3 \
+    --hash=sha256:ba1cc08a7ccde2d2ec775841541641e4548226580ab850948cbfda66a1befcdc \
+    --hash=sha256:0f29edc409a6392443abf94b9cf89ce99889a1dd5376d94316ae5145dfedd5d6

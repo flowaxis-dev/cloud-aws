@@ -26,3 +26,7 @@ Run python -m unittest discover -s tests -v. The tests use synthetic observation
 The output `artifact` is a JSON receipt for the variable `artifact` of the `iac-opentofu` deploy workflow. The publish role and bucket come from `cfn/access` in `flowaxis-dev/bootstrap`. The job uses the GitHub environment `<environment>-publish`, so reviewers on `<environment>` pause only the apply. With `enabled: false` no job runs.
 
 With `attest: true` the workflow also signs build provenance for the ZIP and verifies it before publishing. If signing or verification fails, nothing is published. GitHub offers attestations for public repositories, and for private ones only on Enterprise Cloud. Elsewhere leave it `false`: the SHA-256 check still applies, but there is no signed provenance. Callers grant `attestations: write`, `contents: read` and `id-token: write` in both cases, because GitHub checks the permissions of skipped jobs too.
+
+## Roles and layers
+
+`roles-propose.yml` and `roles-execute.yml` review and apply stacks with IAM roles under fixed permissions boundaries. `layer-publish.yml` builds a checked, reproducible layer ZIP from a public file and publishes it by digest. See [roles and layers](docs/roles.md) for use, limits and the migration from `v5`.

@@ -9,7 +9,7 @@ Two reusable workflows run CloudFormation change sets for a small, reviewed set 
 
 `bootstrap_gate.py` is the shared offline check. It refuses any IAM resource, custom resource, nested stack or transform, any type outside Lambda layer version, SSM parameter and log group, stack names outside `<prefix>-bootstrap-*`, capabilities, imports, and replacements or removals unless the caller passes `allow-replace` or `allow-remove`. `guard/bootstrap-stacks.guard` is a copy of the rules in `flowaxis-dev/bootstrap` (`cfn/guard`); change both together.
 
-The roles, the trust on `job_workflow_ref` at `refs/tags/<tag>` and the environment subjects come from the access template in `flowaxis-dev/bootstrap` (`cfn/access`). The workflow tag in that trust must match the tag the caller uses. An access stack from `bootstrap` `v5` accepts only `v5` or later of these workflows, because `v4` still declares the KMS types.
+The roles, the trust on `job_workflow_ref` at `refs/tags/<tag>` and the environment subjects come from the access template in `flowaxis-dev/bootstrap` (`cfn/access`). The workflow tag in that trust must match the tag the caller uses. An access stack from `bootstrap` `v5` accepts only `v5` or later of these workflows, because `v4` still declares the KMS types. An access stack from `bootstrap` `v7` needs `v6`. Stacks with IAM roles and layer archives use other workflows: see [roles](roles.md).
 
 ## Validation done
 
