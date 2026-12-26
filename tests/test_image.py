@@ -54,7 +54,7 @@ class ImageTests(unittest.TestCase):
                 flow.approve(replace(grant, operation="stale"))
                 flow.stage("one", session, 10, **image)
                 for binding, ref, healthy in [(target, first, False), (target, "wrong", True),
-                                               (replace(target, environment="hom"), first, True)]:
+                                               (replace(target, environment="sandbox"), first, True)]:
                     with self.assertRaises(ValueError):
                         flow.reconcile("one", binding, ref, healthy)
                 self.assertIsNone(flow.current)
