@@ -15,7 +15,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: flowaxis-dev/bootstrap
-          ref: 56da2e942e6ee3706877b3788c8366d61bd8d806 # v7, the same commit as in roles-propose.yml
+          ref: 65ad25694565e4998692d930483c0847a1d380d5 # v7, the same commit as in roles-propose.yml
           persist-credentials: false
           path: .bootstrap
       - name: Tests
