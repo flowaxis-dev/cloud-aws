@@ -72,7 +72,7 @@ jobs:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
         with:
           repository: flowaxis-dev/bootstrap
-          ref: 65ad25694565e4998692d930483c0847a1d380d5 # v7
+          ref: b19beb883088c2fdbf8de4ae3c76b7a7a3b01afe # v7
           persist-credentials: false
           path: bootstrap
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
