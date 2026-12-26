@@ -42,3 +42,5 @@ Roles and layers prepared for `v6`, with `bootstrap` `v7`. `roles_gate.py` resol
 ## 2026-12-26
 
 Two environments prepared for `v7`, with `bootstrap` `v8`. Every reusable workflow that reaches AWS takes `environment`, `sandbox` or `prod`, and the workflow file separates the roles. A caller can propose and execute in one run, because the change set and its SHA-256 pass between the jobs. `lambda-publish.yml` derives the role and the bucket from `prefix` and publishes under `repository_id:<ID>/`, with the ID from GitHub and not from an input. The offline models use `sandbox` instead of `hom`. `roles-propose.yml` keeps the `bootstrap` `v7` commit, because `lambda-app.yaml` did not change. Unit tests pass locally. The workflows were not run, and nothing was applied to AWS: the central role depends on the custom subject, which is documented by AWS but not confirmed in an account.
+
+The account test of the custom subject was skipped by decision of the owner. The README now says that it is untested and that no state may move before it.

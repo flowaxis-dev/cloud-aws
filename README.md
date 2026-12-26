@@ -21,6 +21,8 @@ Run python -m unittest discover -s tests -v. The tests use synthetic observation
 
 ## Lambda publication
 
+> **Not tested in AWS.** The separation by `repository_id:<ID>` is documented by AWS and was only modelled offline here. Do not migrate any state to the new key before confirming, in a real account, that a repository reaches its own key and is refused on the key of another.
+
 `.github/workflows/lambda-publish.yml` publishes a real ZIP. The `build` job tests and builds a Go module for ARM64 with the `runtime-go` packager and has no credentials. The `publish` job never runs application code. It checks the build digest and the binary, creates `repository_id:<ID>/<sha256>.zip` without overwriting and reads the checksum and version back.
 
 The output `artifact` is a JSON receipt for the variable `artifact` of the `iac-opentofu` deploy workflow. The role `<prefix>-publish` and the bucket come from the `<prefix>-access` stack in `flowaxis-dev/bootstrap`, so the caller passes only `prefix`, account and region. The role can write only under the ID of the repository that runs, which GitHub puts in the token. The job uses the environment `sandbox`, from `release/**`, or `prod`, from `main`. The repository must ask GitHub for the subject `repository_id:<ID>` first: see the setup in `flowaxis-dev/core`, `docs/pipeline-v2.md`. With `enabled: false` no job runs.
