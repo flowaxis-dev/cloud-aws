@@ -7,7 +7,7 @@ import yaml
 
 WORKFLOWS = Path(__file__).resolve().parents[1] / ".github/workflows"
 ROLES = {"bootstrap-propose": "workflow-proposer", "bootstrap-execute": "workflow-executor", "roles-propose": "iam-proposer",
-         "roles-execute": "iam-executor", "layer-publish": "layer-publisher", "lambda-publish": "publish"}
+         "roles-execute": "iam-executor", "layer-publish": "layer-publisher", "lambda-publish": "publish", "site-publish": "publish"}
 
 
 class WorkflowTests(unittest.TestCase):
@@ -28,10 +28,17 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(assumed, [("arn:aws:iam::${{ inputs.account-id }}:role/${{ inputs.prefix }}-" + ROLES[name], True)], name)
 
     def test_publication_names_the_repository_by_the_id_of_github(self):
-        text = (WORKFLOWS / "lambda-publish.yml").read_text(encoding="utf-8")
-        self.assertIn('--repository-id "$GITHUB_REPOSITORY_ID"', text)
-        self.assertNotRegex(text, r"GITHUB_REPOSITORY_ID:")
-        self.assertTrue(re.search(r"prod:refs/heads/main \| sandbox:refs/heads/release/\?\*\) ;;", text))
+        for name in ("lambda-publish", "site-publish"):
+            text = (WORKFLOWS / f"{name}.yml").read_text(encoding="utf-8")
+            self.assertIn('--repository-id "$GITHUB_REPOSITORY_ID"', text)
+            self.assertNotRegex(text, r"GITHUB_REPOSITORY_ID:")
+            self.assertTrue(re.search(r"prod:refs/heads/main \| sandbox:refs/heads/release/\?\*\) ;;", text))
+
+    def test_application_code_never_runs_with_credentials(self):
+        for name in ("lambda-publish", "site-publish"):
+            jobs = self.files[name]["jobs"]
+            self.assertEqual(jobs["build"]["permissions"], {"contents": "read"})
+            self.assertNotIn("path: src", yaml.safe_dump(jobs["publish"]))
 
 
 if __name__ == "__main__":

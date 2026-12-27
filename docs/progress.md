@@ -48,3 +48,7 @@ The account test of the custom subject was skipped by decision of the owner. The
 ## 2026-12-26 · Release flow
 
 `release-flow.yml` calls the flow of Core `v2.1.0`: it opens the pull requests from a change to `release/X.Y.Z` and from there to `main`, and the merge into `main` creates the tag. People only merge. From here on each version has its own release branch, instead of the fixed `release/0.1.0`. No library code changed.
+
+## 2026-12-27 · Site publication
+
+`site-publish.yml` tests and builds a static site with the packager of `runtime-node`, without credentials, and publishes the ZIP with the role, folder and receipt of `lambda-publish.yml`. `site_publish.py` only adds the rules for the content. Unit tests pass locally with a simulated bucket. The workflow was not run and nothing touched AWS.
