@@ -29,6 +29,12 @@ The output `artifact` is a JSON receipt for the variable `artifact` of the `iac-
 
 With `attest: true` the workflow also signs build provenance for the ZIP and verifies it before publishing. If signing or verification fails, nothing is published. GitHub offers attestations for public repositories, and for private ones only on Enterprise Cloud. Elsewhere leave it `false`: the SHA-256 check still applies, but there is no signed provenance. Callers grant `attestations: write`, `contents: read` and `id-token: write` in both cases, because GitHub checks the permissions of skipped jobs too.
 
+## Site publication
+
+`.github/workflows/site-publish.yml` does the same for a static site, such as an Angular application. The `build` job runs `npm ci` from the lockfile without install scripts, then the scripts `test` and `build` of `package.json`, with the packager of `runtime-node` and Node.js 24.24.0. The `publish` job checks the digest and the file names, and publishes with the same role, folder and receipt. It takes one more input, `output-directory`, the directory that the build creates.
+
+It does not put files in the bucket of the site: only `deploy.yml` of `iac-opentofu` does, with the receipt. It needs `bootstrap` `v8.4`, where the trust of `<prefix>-publish` accepts this file. Not tested in AWS.
+
 ## Roles and layers
 
 `roles-propose.yml` and `roles-execute.yml` show and apply, in one run, stacks with IAM roles under fixed permissions boundaries. `layer-publish.yml` builds a checked, reproducible layer ZIP from a public file and publishes it by digest. See [roles and layers](docs/roles.md) for use, limits and migration.

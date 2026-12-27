@@ -15,3 +15,4 @@ Offline follow-up in PR #1. MockOIDC optionally records nonce hashes in a dedica
 - In review — Two environments, `sandbox` and `prod`, and the central publish role. Next: tag as `v7` after `bootstrap` `v8`, then confirm the subject `repository_id:<ID>` with one publication in a real account.
 
 - Release flow in use: pull requests and tags are created by Core `flow.yml`. Next: confirm the first automatic tag of this repository.
+- In review — Publication of static sites. Next: after `bootstrap` `v8.4`, publish one site from a sandbox release.

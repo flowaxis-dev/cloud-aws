@@ -42,8 +42,8 @@ def aws(*arguments):
                           timeout=300, stdin=subprocess.DEVNULL)
 
 
-def publish(path, bucket, repository_id, call=aws):
-    check_zip(path)
+def publish(path, bucket, repository_id, call=aws, check=check_zip):
+    check(path)
     if not re.fullmatch(r"[1-9][0-9]{0,19}", repository_id):
         raise ValueError("the repository ID must be a number")
     raw = hashlib.sha256(path.read_bytes()).digest()
@@ -69,8 +69,8 @@ def publish(path, bucket, repository_id, call=aws):
     return {"bucket": bucket, "key": key, "version_id": found["VersionId"], "sha256_base64": checksum}
 
 
-def main(arguments=None):
-    parser = argparse.ArgumentParser(description=__doc__)
+def main(arguments=None, check=check_zip, description=__doc__):
+    parser = argparse.ArgumentParser(description=description)
     parser.add_argument("zip", type=Path)
     parser.add_argument("--bucket", required=True)
     parser.add_argument("--repository-id", required=True, help="folder of the repository in the bucket")
@@ -78,7 +78,7 @@ def main(arguments=None):
     args = parser.parse_args(arguments)
     if hashlib.sha256(args.zip.read_bytes()).hexdigest() != args.sha256:
         raise ValueError("the ZIP does not match the build digest")
-    receipt = json.dumps(publish(args.zip, args.bucket, args.repository_id), sort_keys=True)
+    receipt = json.dumps(publish(args.zip, args.bucket, args.repository_id, check=check), sort_keys=True)
     print(receipt)
     if os.environ.get("GITHUB_OUTPUT"):
         with open(os.environ["GITHUB_OUTPUT"], "a", encoding="utf-8") as stream:
