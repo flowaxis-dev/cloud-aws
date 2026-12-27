@@ -52,3 +52,7 @@ The account test of the custom subject was skipped by decision of the owner. The
 ## 2026-12-27 · Site publication
 
 `site-publish.yml` tests and builds a static site with the packager of `runtime-node`, without credentials, and publishes the ZIP with the role, folder and receipt of `lambda-publish.yml`. `site_publish.py` only adds the rules for the content. Unit tests pass locally with a simulated bucket. The workflow was not run and nothing touched AWS.
+
+## 2026-12-27 · Variables of the site build
+
+`site-publish.yml` takes the optional input `build-env` and hands it to the packager of `runtime-node` `v0.3.0`, which checks the names and gives them to `npm run build` only. Without it nothing changes. Unit tests pass locally. The workflow was not run and nothing touched AWS.
