@@ -40,6 +40,15 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(jobs["build"]["permissions"], {"contents": "read"})
             self.assertNotIn("path: src", yaml.safe_dump(jobs["publish"]))
 
+    def test_build_variables_reach_only_the_build_and_never_the_shell(self):
+        body = self.files["site-publish"]
+        self.assertEqual(body[True]["workflow_call"]["inputs"]["build-env"]["default"], "{}")
+        text = (WORKFLOWS / "site-publish.yml").read_text(encoding="utf-8")
+        self.assertEqual(text.count("inputs.build-env"), 1)
+        step = next(step for step in body["jobs"]["build"]["steps"] if step.get("id") == "build")
+        self.assertEqual(step["env"]["BUILD_ENV"], "${{ inputs.build-env }}")
+        self.assertIn('--build-env "$BUILD_ENV"', step["run"])
+
 
 if __name__ == "__main__":
     unittest.main()

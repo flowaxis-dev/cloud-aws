@@ -31,7 +31,7 @@ With `attest: true` the workflow also signs build provenance for the ZIP and ver
 
 ## Site publication
 
-`.github/workflows/site-publish.yml` does the same for a static site, such as an Angular application. The `build` job runs `npm ci` from the lockfile without install scripts, then the scripts `test` and `build` of `package.json`, with the packager of `runtime-node` and Node.js 24.24.0. The `publish` job checks the digest and the file names, and publishes with the same role, folder and receipt. It takes one more input, `output-directory`, the directory that the build creates.
+`.github/workflows/site-publish.yml` does the same for a static site, such as an Angular application. The `build` job runs `npm ci` from the lockfile without install scripts, then the scripts `test` and `build` of `package.json`, with the packager of `runtime-node` and Node.js 24.24.0. The `publish` job checks the digest and the file names, and publishes with the same role, folder and receipt. It takes two more inputs: `output-directory`, the directory that the build creates, and the optional `build-env`, a JSON object with variables `PUBLIC_*` that only `npm run build` gets. They end up in public files, so never pass a secret.
 
 It does not put files in the bucket of the site: only `deploy.yml` of `iac-opentofu` does, with the receipt. It needs `bootstrap` `v8.4`, where the trust of `<prefix>-publish` accepts this file. Not tested in AWS.
 
