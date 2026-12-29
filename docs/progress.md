@@ -56,3 +56,7 @@ The account test of the custom subject was skipped by decision of the owner. The
 ## 2026-12-27 · Variables of the site build
 
 `site-publish.yml` takes the optional input `build-env` and hands it to the packager of `runtime-node` `v0.3.0`, which checks the names and gives them to `npm run build` only. Without it nothing changes. Unit tests pass locally. The workflow was not run and nothing touched AWS.
+
+## 2026-12-29 · GitHub App in the release flow
+
+`release-flow.yml` and the review check use Core `v3.0.0`. The pull requests of the flow are opened with a token of the GitHub App in `FLOW_APP_CLIENT_ID` and `FLOW_APP_PRIVATE_KEY` instead of `FLOW_TOKEN`, so their checks start without a click. Without the App the run fails and says what is missing. The tag still uses `GITHUB_TOKEN`.

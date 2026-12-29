@@ -10,7 +10,9 @@ jobs:
   flow:
     permissions:
       contents: write
-      pull-requests: write
-    uses: flowaxis-dev/core/.github/workflows/flow.yml@f1f4c97c6bd4cab9e2c6f4884ad33e305330a731 # v2.1.0
+      pull-requests: read
+    uses: flowaxis-dev/core/.github/workflows/flow.yml@0325ce50203ad5291bb3bb3c23bae3f41e83f860 # v3.0.0
+    with:
+      app-client-id: ${{ vars.FLOW_APP_CLIENT_ID }}
     secrets:
-      FLOW_TOKEN: ${{ secrets.FLOW_TOKEN }}
+      FLOW_APP_PRIVATE_KEY: ${{ secrets.FLOW_APP_PRIVATE_KEY }}
