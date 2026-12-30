@@ -1,6 +1,9 @@
 """Every job that reaches AWS runs in one of the two environments and assumes the role of its own file."""
+import os
 from pathlib import Path
 import re
+import subprocess
+import tempfile
 import unittest
 
 import yaml
@@ -54,6 +57,19 @@ class WorkflowTests(unittest.TestCase):
                         self.assertIs(given.get(key), value, name)
                     if action.startswith("actions/setup-") and action != "actions/setup-go":
                         self.assertNotIn("cache", given, name)
+
+    def test_only_the_arm_runner_shares_compiled_objects_with_the_tests(self):
+        step = next(step for step in self.files["lambda-publish"]["jobs"]["build"]["steps"] if step.get("id") == "build")
+        for arch, expected in (("X64", []), ("ARM64", ["--trim-tests"])):
+            with tempfile.TemporaryDirectory() as folder:
+                fake = Path(folder) / "python3"
+                fake.write_text('#!/bin/sh\nprintf "%s\\n" "$@" > "$RUNNER_TEMP/args"\ntouch "$RUNNER_TEMP/lambda.zip"\n', encoding="utf-8")
+                fake.chmod(0o755)
+                env = {**os.environ, "PATH": f"{folder}:{os.environ['PATH']}", "RUNNER_TEMP": folder, "RUNNER_ARCH": arch,
+                       "DIRECTORY": "app", "GITHUB_OUTPUT": f"{folder}/output"}
+                subprocess.run(["bash", "-euo", "pipefail", "-c", step["run"]], env=env, check=True)
+                args = (Path(folder) / "args").read_text(encoding="utf-8").splitlines()
+                self.assertEqual(args[4:], ["arm64", *expected], arch)
 
     def test_build_variables_reach_only_the_build_and_never_the_shell(self):
         body = self.files["site-publish"]

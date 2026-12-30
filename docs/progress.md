@@ -68,3 +68,7 @@ An optional Go cache for `lambda-publish.yml` was assessed and rejected. The REA
 ## 2026-12-30 · Choice of the runner
 
 The workflows take `runner`, `ubuntu-24.04` by default or `ubuntu-24.04-arm`, from a closed list. cfn-lint, cfn-guard and the build of the Lambda and site examples ran on both, with identical ZIPs. The unit tests now run on both. Nothing ran against AWS.
+
+## 2026-12-30 · Shared compilation on ARM64
+
+`lambda-publish.yml` uses `runtime-go` `v1.0.2` and passes `--trim-tests` only on the ARM64 runner. The packager was timed on GitHub runners, 71 s on x86-64 and 22 s on ARM64, with identical ZIPs. Without `runner` nothing changes. This workflow was not run and nothing touched AWS.
