@@ -35,6 +35,10 @@ With `attest: true` the workflow also signs build provenance for the ZIP and ver
 
 It does not put files in the bucket of the site: only `deploy.yml` of `iac-opentofu` does, with the receipt. It needs `bootstrap` `v8.4`, where the trust of `<prefix>-publish` accepts this file. Not tested in AWS.
 
+## Runner
+
+Every workflow takes `runner`, `ubuntu-24.04` by default or `ubuntu-24.04-arm`, for all its jobs. Any other value fails before a job starts, so no job with credentials goes to a self-hosted machine. On ARM there is no Google Chrome for the tests of a site. See [what works on ARM](https://github.com/flowaxis-dev/core/blob/main/docs/runners.md).
+
 ## Roles and layers
 
 `roles-propose.yml` and `roles-execute.yml` show and apply, in one run, stacks with IAM roles under fixed permissions boundaries. `layer-publish.yml` builds a checked, reproducible layer ZIP from a public file and publishes it by digest. See [roles and layers](docs/roles.md) for use, limits and migration.
