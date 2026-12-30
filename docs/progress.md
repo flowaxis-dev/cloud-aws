@@ -64,3 +64,7 @@ The account test of the custom subject was skipped by decision of the owner. The
 ## 2026-12-29 · No Go cache in the Lambda publication
 
 An optional Go cache for `lambda-publish.yml` was assessed and rejected. The README gives the reasons and the local measurements. No workflow changed. A test now fails if a publication workflow restores a cache. Local tests only, nothing was run in AWS. Remaining: test and build could share compiled objects inside one run, on an ARM64 runner with `-trimpath` in the tests. That needs a change in `runtime-go` and a decision first.
+
+## 2026-12-30 · Choice of the runner
+
+The workflows take `runner`, `ubuntu-24.04` by default or `ubuntu-24.04-arm`, from a closed list. cfn-lint, cfn-guard and the build of the Lambda and site examples ran on both, with identical ZIPs. The unit tests now run on both. Nothing ran against AWS.

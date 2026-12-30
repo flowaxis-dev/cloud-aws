@@ -34,10 +34,14 @@ on:
       allow-remove:
         type: boolean
         default: false
+      runner:
+        description: Runner of every job, ubuntu-24.04 or ubuntu-24.04-arm. Any other value fails before a job starts
+        type: string
+        default: ubuntu-24.04
 permissions: {}
 jobs:
   execute:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ contains(fromJSON('["ubuntu-24.04", "ubuntu-24.04-arm"]'), inputs.runner) && inputs.runner || '' }}
     timeout-minutes: 30
     environment: ${{ inputs.environment }}
     concurrency:
