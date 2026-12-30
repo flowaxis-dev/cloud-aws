@@ -38,6 +38,10 @@ The build does not restore a Go cache and has no input to turn one on. A cache w
 - Caching only the modules is not safe either. `actions/cache` extracts with `tar -P`, so a changed archive can write outside the cache folder, including over the Go toolchain, before any check runs.
 - GitHub keeps the caches of pull requests and of other branches away from `main` and `release/**`. However, any job with cache write access on the same branch, or on `main`, can save an entry that this build would restore. This workflow cannot check who saved it, and `attest: true` would sign the result.
 
+### Faster build on ARM64
+
+With `runner: ubuntu-24.04-arm` the build reuses the dependencies that the tests compiled in the same job, and nothing is kept between runs. One run each on GitHub runners with four CPUs, with the AWS SDK, took 71 s on x86-64 and 22 s on ARM64, with identical ZIPs. For this the tests run with `-trimpath`, so a test that finds its files with `runtime.Caller` can fail there. The default runner behaves as before.
+
 ## Site publication
 
 `.github/workflows/site-publish.yml` does the same for a static site, such as an Angular application. The `build` job runs `npm ci` from the lockfile without install scripts, then the scripts `test` and `build` of `package.json`, with the packager of `runtime-node` and Node.js 24.24.0. The `publish` job checks the digest and the file names, and publishes with the same role, folder and receipt. It takes two more inputs: `output-directory`, the directory that the build creates, and the optional `build-env`, a JSON object with variables `PUBLIC_*` that only `npm run build` gets. They end up in public files, so never pass a secret.
