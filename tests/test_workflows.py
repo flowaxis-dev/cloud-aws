@@ -40,6 +40,21 @@ class WorkflowTests(unittest.TestCase):
             self.assertEqual(jobs["build"]["permissions"], {"contents": "read"})
             self.assertNotIn("path: src", yaml.safe_dump(jobs["publish"]))
 
+    def test_publication_never_restores_a_cache(self):
+        # A restored compile cache reaches the binary and go mod verify does not see it. See README.md.
+        off = {"actions/setup-go": ("cache", False), "actions/setup-node": ("package-manager-cache", False)}
+        for name in ("lambda-publish", "site-publish", "layer-publish"):
+            for job in self.files[name]["jobs"].values():
+                for step in job["steps"]:
+                    action = step.get("uses", "").split("@")[0]
+                    self.assertFalse(action.startswith("actions/cache"), name)
+                    given = step.get("with", {})
+                    if action in off:
+                        key, value = off[action]
+                        self.assertIs(given.get(key), value, name)
+                    if action.startswith("actions/setup-") and action != "actions/setup-go":
+                        self.assertNotIn("cache", given, name)
+
     def test_build_variables_reach_only_the_build_and_never_the_shell(self):
         body = self.files["site-publish"]
         self.assertEqual(body[True]["workflow_call"]["inputs"]["build-env"]["default"], "{}")
