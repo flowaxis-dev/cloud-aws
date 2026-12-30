@@ -29,11 +29,28 @@ The output `artifact` is a JSON receipt for the variable `artifact` of the `iac-
 
 With `attest: true` the workflow also signs build provenance for the ZIP and verifies it before publishing. If signing or verification fails, nothing is published. GitHub offers attestations for public repositories, and for private ones only on Enterprise Cloud. Elsewhere leave it `false`: the SHA-256 check still applies, but there is no signed provenance. Callers grant `attestations: write`, `contents: read` and `id-token: write` in both cases, because GitHub checks the permissions of skipped jobs too.
 
+### No Go cache
+
+The build does not restore a Go cache and has no input to turn one on. A cache would let another workflow run change the published binary:
+
+- Only the compile cache saves time. In a local measurement with the AWS SDK, on two CPUs, test and build took 80 s without a cache, 82 s with only the modules cached and 6 s with compiled objects cached. Downloading the modules took 1 s.
+- Go does not check compiled objects against the source. In a local test one changed entry in that cache reached the ZIP, while `go mod verify` and the packager passed.
+- Caching only the modules is not safe either. `actions/cache` extracts with `tar -P`, so a changed archive can write outside the cache folder, including over the Go toolchain, before any check runs.
+- GitHub keeps the caches of pull requests and of other branches away from `main` and `release/**`. However, any job with cache write access on the same branch, or on `main`, can save an entry that this build would restore. This workflow cannot check who saved it, and `attest: true` would sign the result.
+
+### Faster build on ARM64
+
+With `runner: ubuntu-24.04-arm` the build reuses the dependencies that the tests compiled in the same job, and nothing is kept between runs. One run each on GitHub runners with four CPUs, with the AWS SDK, took 71 s on x86-64 and 22 s on ARM64, with identical ZIPs. For this the tests run with `-trimpath`, so a test that finds its files with `runtime.Caller` can fail there. The default runner behaves as before.
+
 ## Site publication
 
 `.github/workflows/site-publish.yml` does the same for a static site, such as an Angular application. The `build` job runs `npm ci` from the lockfile without install scripts, then the scripts `test` and `build` of `package.json`, with the packager of `runtime-node` and Node.js 24.24.0. The `publish` job checks the digest and the file names, and publishes with the same role, folder and receipt. It takes two more inputs: `output-directory`, the directory that the build creates, and the optional `build-env`, a JSON object with variables `PUBLIC_*` that only `npm run build` gets. They end up in public files, so never pass a secret.
 
 It does not put files in the bucket of the site: only `deploy.yml` of `iac-opentofu` does, with the receipt. It needs `bootstrap` `v8.4`, where the trust of `<prefix>-publish` accepts this file. Not tested in AWS.
+
+## Runner
+
+Every workflow takes `runner`, `ubuntu-24.04` by default or `ubuntu-24.04-arm`, for all its jobs. Any other value fails before a job starts, so no job with credentials goes to a self-hosted machine. On ARM there is no Google Chrome for the tests of a site. See [what works on ARM](https://github.com/flowaxis-dev/core/blob/main/docs/runners.md).
 
 ## Roles and layers
 

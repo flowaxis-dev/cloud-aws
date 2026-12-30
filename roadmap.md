@@ -17,3 +17,4 @@ Offline follow-up in PR #1. MockOIDC optionally records nonce hashes in a dedica
 - Release flow in use: pull requests and tags are created by Core `flow.yml`. Next: confirm the first automatic tag of this repository.
 - In review — Publication of static sites. Next: after `bootstrap` `v8.4`, publish one site from a sandbox release.
 - In review — `build-env` of `site-publish.yml`. Next: merge `runtime-node` `v0.3.0` first, whose commit it pins, then tag `v7.2.0`.
+- In review — No Go cache in `lambda-publish.yml`, with a test that keeps it out. The build on the ARM64 runner saves time without one. Next: publish one function from that runner.

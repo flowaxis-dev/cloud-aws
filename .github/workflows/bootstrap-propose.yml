@@ -32,6 +32,10 @@ on:
         type: string
         default: '[]'
         description: JSON list of {ParameterKey, ParameterValue}
+      runner:
+        description: Runner of every job, ubuntu-24.04 or ubuntu-24.04-arm. Any other value fails before a job starts
+        type: string
+        default: ubuntu-24.04
     outputs:
       change-set:
         value: ${{ jobs.propose.outputs.change-set }}
@@ -40,7 +44,7 @@ on:
 permissions: {}
 jobs:
   propose:
-    runs-on: ubuntu-24.04
+    runs-on: ${{ contains(fromJSON('["ubuntu-24.04", "ubuntu-24.04-arm"]'), inputs.runner) && inputs.runner || '' }}
     timeout-minutes: 15
     environment: ${{ inputs.environment }}
     permissions:
@@ -57,7 +61,6 @@ jobs:
       STACK: ${{ inputs.stack }}
       TEMPLATE: ${{ inputs.template }}
       PARAMETERS: ${{ inputs.parameters }}
-      GUARD_SHA256: 471e0bc96796c76bb29eb819deed467d0558c008b6445065c912fa06b176d75e
     steps:
       - name: Validate inputs
         run: |
@@ -83,11 +86,16 @@ jobs:
         run: |
           python3 -m venv "$RUNNER_TEMP/venv"
           "$RUNNER_TEMP/venv/bin/pip" install --quiet cfn-lint==1.64.0
-          curl -fsSL -o "$RUNNER_TEMP/guard.tgz" https://github.com/aws-cloudformation/cloudformation-guard/releases/download/3.4.0/cfn-guard-v3-ubuntu-latest.tar.gz
-          echo "$GUARD_SHA256  $RUNNER_TEMP/guard.tgz" | sha256sum -c -
+          case "$RUNNER_ARCH" in
+            X64) guard=cfn-guard-v3-ubuntu-latest sha=471e0bc96796c76bb29eb819deed467d0558c008b6445065c912fa06b176d75e ;;
+            ARM64) guard=cfn-guard-v3-aarch64-ubuntu-latest sha=81493294293c2c2378d9e8b057367c7cd2e3acf9e2a3af67ef5e26be3c298385 ;;
+            *) echo "unsupported architecture"; exit 1 ;;
+          esac
+          curl -fsSL -o "$RUNNER_TEMP/guard.tgz" "https://github.com/aws-cloudformation/cloudformation-guard/releases/download/3.4.0/$guard.tar.gz"
+          echo "$sha  $RUNNER_TEMP/guard.tgz" | sha256sum -c -
           mkdir "$RUNNER_TEMP/guard" && tar -xzf "$RUNNER_TEMP/guard.tgz" -C "$RUNNER_TEMP/guard"
           "$RUNNER_TEMP/venv/bin/cfn-lint" "caller/$TEMPLATE"
-          "$RUNNER_TEMP/guard/cfn-guard-v3-ubuntu-latest/cfn-guard" validate -r library/guard/bootstrap-stacks.guard -d "caller/$TEMPLATE"
+          "$RUNNER_TEMP/guard/$guard/cfn-guard" validate -r library/guard/bootstrap-stacks.guard -d "caller/$TEMPLATE"
       - uses: aws-actions/configure-aws-credentials@7474bc4690e29a8392af63c5b98e7449536d5c3a
         with:
           role-to-assume: arn:aws:iam::${{ inputs.account-id }}:role/${{ inputs.prefix }}-workflow-proposer

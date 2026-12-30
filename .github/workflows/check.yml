@@ -6,7 +6,10 @@ permissions:
   contents: read
 jobs:
   check:
-    runs-on: ubuntu-24.04
+    strategy:
+      matrix:
+        runner: [ubuntu-24.04, ubuntu-24.04-arm]
+    runs-on: ${{ matrix.runner }}
     timeout-minutes: 10
     steps:
       - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
@@ -29,7 +32,7 @@ jobs:
   review:
     permissions:
       contents: read
-    uses: flowaxis-dev/core/.github/workflows/review.yml@v1
+    uses: flowaxis-dev/core/.github/workflows/review.yml@0325ce50203ad5291bb3bb3c23bae3f41e83f860 # v3.0.0
   flowaxis-merge:
     needs: [check, review]
     if: always()

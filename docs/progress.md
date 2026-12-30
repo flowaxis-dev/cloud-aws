@@ -56,3 +56,19 @@ The account test of the custom subject was skipped by decision of the owner. The
 ## 2026-12-27 · Variables of the site build
 
 `site-publish.yml` takes the optional input `build-env` and hands it to the packager of `runtime-node` `v0.3.0`, which checks the names and gives them to `npm run build` only. Without it nothing changes. Unit tests pass locally. The workflow was not run and nothing touched AWS.
+
+## 2026-12-29 · GitHub App in the release flow
+
+`release-flow.yml` and the review check use Core `v3.0.0`. The pull requests of the flow are opened with a token of the GitHub App in `FLOW_APP_CLIENT_ID` and `FLOW_APP_PRIVATE_KEY` instead of `FLOW_TOKEN`, so their checks start without a click. Without the App the run fails and says what is missing. The tag still uses `GITHUB_TOKEN`.
+
+## 2026-12-29 · No Go cache in the Lambda publication
+
+An optional Go cache for `lambda-publish.yml` was assessed and rejected. The README gives the reasons and the local measurements. No workflow changed. A test now fails if a publication workflow restores a cache. Local tests only, nothing was run in AWS. Remaining: test and build could share compiled objects inside one run, on an ARM64 runner with `-trimpath` in the tests. That needs a change in `runtime-go` and a decision first.
+
+## 2026-12-30 · Choice of the runner
+
+The workflows take `runner`, `ubuntu-24.04` by default or `ubuntu-24.04-arm`, from a closed list. cfn-lint, cfn-guard and the build of the Lambda and site examples ran on both, with identical ZIPs. The unit tests now run on both. Nothing ran against AWS.
+
+## 2026-12-30 · Shared compilation on ARM64
+
+`lambda-publish.yml` uses `runtime-go` `v1.0.2` and passes `--trim-tests` only on the ARM64 runner. The packager was timed on GitHub runners, 71 s on x86-64 and 22 s on ARM64, with identical ZIPs. Without `runner` nothing changes. This workflow was not run and nothing touched AWS.
