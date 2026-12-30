@@ -60,3 +60,7 @@ The account test of the custom subject was skipped by decision of the owner. The
 ## 2026-12-29 · GitHub App in the release flow
 
 `release-flow.yml` and the review check use Core `v3.0.0`. The pull requests of the flow are opened with a token of the GitHub App in `FLOW_APP_CLIENT_ID` and `FLOW_APP_PRIVATE_KEY` instead of `FLOW_TOKEN`, so their checks start without a click. Without the App the run fails and says what is missing. The tag still uses `GITHUB_TOKEN`.
+
+## 2026-12-29 · No Go cache in the Lambda publication
+
+An optional Go cache for `lambda-publish.yml` was assessed and rejected. The README gives the reasons and the local measurements. No workflow changed. A test now fails if a publication workflow restores a cache. Local tests only, nothing was run in AWS. Remaining: test and build could share compiled objects inside one run, on an ARM64 runner with `-trimpath` in the tests. That needs a change in `runtime-go` and a decision first.
