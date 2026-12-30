@@ -1,0 +1,42 @@
+name: Scratch ARM
+on: {push: {branches: [test/runner-arm]}}
+permissions: {contents: read}
+jobs:
+  parts:
+    strategy: {fail-fast: false, matrix: {runner: [ubuntu-24.04, ubuntu-24.04-arm]}}
+    runs-on: ${{ matrix.runner }}
+    steps:
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with: {path: library, persist-credentials: false}
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with: {repository: flowaxis-dev/bootstrap, ref: b19beb883088c2fdbf8de4ae3c76b7a7a3b01afe, path: bootstrap, persist-credentials: false}
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with: {repository: flowaxis-dev/runtime-go, ref: b9b97ca1269b35f3cc96756cbbadf03d3c81fbb4, path: packager, persist-credentials: false}
+      - uses: actions/checkout@d23441a48e516b6c34aea4fa41551a30e30af803
+        with: {repository: flowaxis-dev/runtime-node, ref: 0116fb6454081dd6b5abb7a59c9fb470287c10b2, path: node, persist-credentials: false}
+      - uses: actions/setup-go@924ae3a1cded613372ab5595356fb5720e22ba16
+        with: {go-version: '1.27.5', cache: false}
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce
+        with: {node-version: '24.24.0', package-manager-cache: false}
+      - run: uname -m; aws --version; gh --version; docker --version; python3 --version; google-chrome --version || true
+      - run: |
+          python3 packager/tools/package_go.py packager/examples/basic/app "$RUNNER_TEMP/lambda.zip" --arch arm64
+          python3 node/tools/package_site.py node/examples/site "$RUNNER_TEMP/site.zip" --output dist || true
+          sha256sum "$RUNNER_TEMP"/*.zip
+          unzip -p "$RUNNER_TEMP/lambda.zip" bootstrap | sha256sum
+      - run: |
+          python3 - <<'PY'
+          import os, subprocess, sys, pathlib
+          sys.path.insert(0, "library/tests"); sys.path.insert(0, "library")
+          text = {n: pathlib.Path(f"library/.github/workflows/{n}.yml").read_text() for n in ("bootstrap-propose", "roles-propose")}
+          import re, textwrap
+          from test_bootstrap_gate import GOOD
+          pathlib.Path("caller").mkdir(); pathlib.Path("caller/t.yaml").write_text(GOOD)
+          for name, body in text.items():
+              run = re.search(r"- name: cfn-lint and cfn-guard\n        run: \|\n((?:          .*\n)+)", body)[1]
+              tmp = os.environ["RUNNER_TEMP"] + "/" + name; os.mkdir(tmp)
+              env = {**os.environ, "RUNNER_TEMP": tmp, "TEMPLATE": "t.yaml", "SOURCE": "bootstrap/cfn/access/lambda-app.yaml"}
+              done = subprocess.run(["bash", "-e"], input=textwrap.dedent(run).encode(), env=env)
+              print(name, "exit", done.returncode, flush=True)
+              sys.exit(1) if done.returncode else None
+          PY
