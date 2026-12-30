@@ -30,8 +30,7 @@ jobs:
           sys.path.insert(0, "library/tests"); sys.path.insert(0, "library")
           text = {n: pathlib.Path(f"library/.github/workflows/{n}.yml").read_text() for n in ("bootstrap-propose", "roles-propose")}
           import re, textwrap
-          from test_bootstrap_gate import GOOD
-          pathlib.Path("caller").mkdir(); pathlib.Path("caller/t.yaml").write_text(GOOD)
+          pathlib.Path("caller").mkdir(); pathlib.Path("caller/t.yaml").write_text(pathlib.Path("bootstrap/cfn/stacks/ssm-parameter.yaml").read_text())
           for name, body in text.items():
               run = re.search(r"- name: cfn-lint and cfn-guard\n        run: \|\n((?:          .*\n)+)", body)[1]
               tmp = os.environ["RUNNER_TEMP"] + "/" + name; os.mkdir(tmp)
